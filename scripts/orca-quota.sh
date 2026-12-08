@@ -1,56 +1,55 @@
 #!/usr/bin/env bash
-# orca-quota.sh — escolhe agente/modelo de cada WORKER pelo papel, com fallback.
+# orca-quota.sh — picks agent/model for each WORKER by role, with fallback.
 #
-# Os modelos NÃO estão aqui: ficam em ~/.orca/orca-models.json (perfis e
-# papéis). Edite aquele arquivo para trocar modelos; este script só decide.
+# Models are NOT here: they live in ~/.orca/orca-models.json (profiles and
+# roles). Edit that file to change models; this script only decides.
 #
-#   orca-quota.sh pick <papel>       rota escolhida (JSON). Papéis: os do perfil
-#                                    ativo (padrão: dev-front, dev-back,
-#                                    dev-back-2, senior, qa)
-#   orca-quota.sh status             % usado de cada provedor (JSON)
-#   orca-quota.sh perfil             mostra o perfil ativo e os disponíveis
-#   orca-quota.sh perfil <nome>      troca o perfil ativo (ex.: economia)
-#   orca-quota.sh mark devin         registra 1 uso PAGO do Devin hoje
+#   orca-quota.sh pick <role>          chosen route (JSON). Roles: those of the
+#                                      active profile (default: dev-front,
+#                                      dev-back, dev-back-2, senior, qa)
+#   orca-quota.sh status               % used per provider (JSON)
+#   orca-quota.sh profile              show the active and available profiles
+#   orca-quota.sh profile <name>       switch the active profile (e.g. economy)
+#   orca-quota.sh mark devin           record 1 PAID Devin use today
 #
-# Saída de pick:
-#   {"papel":"dev-back","perfil":"padrao","provider":"agy","agent":"agy",
-#    "model":"claude-sonnet-5.5","teto_diario":false,
+# pick output:
+#   {"role":"dev-back","profile":"default","provider":"agy","agent":"agy",
+#    "model":"claude-sonnet-5.5","daily_cap":false,
 #    "reason":"claude 96% >= 95%","warn":["claude"]}
 #
-# Regras:
-#   - Provedor com uso >= pular_acima_de_pct é pulado.
-#   - Uso desconhecido (null) conta como disponível (o fallback reativo
-#     cobre).
-#   - Entrada com teto_diario=true só vale se os usos pagos do Devin hoje
-#     estão abaixo de devin_usos_pagos_por_dia. teto_diario=false nunca
-#     é pulada pelo teto.
-#   - "warn" lista provedores >= avisar_acima_de_pct.
+# Rules:
+#   - A provider with usage >= skip_above_pct is skipped.
+#   - Unknown usage (null) counts as available (reactive fallback covers it).
+#   - An entry with daily_cap=true is only used while today's paid Devin uses
+#     are below devin_paid_uses_per_day. daily_cap=false is never skipped by
+#     the cap.
+#   - "warn" lists providers >= warn_above_pct.
 #
-# Teste sem gastar: ORCA_QUOTA_FORCE_claude=99 orca-quota.sh pick dev-back
-# Requer: bash, jq, curl.
+# Test without spending: ORCA_QUOTA_FORCE_claude=99 orca-quota.sh pick dev-back
+# Requires: bash, jq, curl.
 
 set -uo pipefail
 
 MODELS="${ORCA_MODELS_FILE:-$HOME/.orca/orca-models.json}"
 STATE_DIR="${ORCA_QUOTA_STATE:-$HOME/.orca/quota}"
 
-[[ -f "$MODELS" ]] || { echo "{\"error\":\"não achei $MODELS\"}"; exit 2; }
-jq -e . "$MODELS" >/dev/null 2>&1 || { echo "{\"error\":\"$MODELS não é JSON válido\"}"; exit 2; }
+[[ -f "$MODELS" ]] || { echo "{\"error\":\"$MODELS not found\"}"; exit 2; }
+jq -e . "$MODELS" >/dev/null 2>&1 || { echo "{\"error\":\"$MODELS is not valid JSON\"}"; exit 2; }
 
 cfg() { jq -r "$1" "$MODELS"; }
-THRESHOLD="${ORCA_QUOTA_THRESHOLD:-$(cfg '.limites.pular_acima_de_pct // 95')}"
-WARN_THRESHOLD="${ORCA_QUOTA_WARN:-$(cfg '.limites.avisar_acima_de_pct // 90')}"
-DEVIN_DAILY_MAX="${ORCA_DEVIN_DAILY_MAX:-$(cfg '.limites.devin_usos_pagos_por_dia // 3')}"
-PROFILE="${ORCA_PROFILE:-$(cfg '.perfil_ativo // "padrao"')}"
+THRESHOLD="${ORCA_QUOTA_THRESHOLD:-$(cfg '.limits.skip_above_pct // 95')}"
+WARN_THRESHOLD="${ORCA_QUOTA_WARN:-$(cfg '.limits.warn_above_pct // 90')}"
+DEVIN_DAILY_MAX="${ORCA_DEVIN_DAILY_MAX:-$(cfg '.limits.devin_paid_uses_per_day // 3')}"
+PROFILE="${ORCA_PROFILE:-$(cfg '.active_profile // "default"')}"
 
 # ---------------------------------------------------------------------------
-# LEITURA DE USO — cada função imprime um número 0-100 (o maior entre a
-# janela de 5h e a semanal) ou nada se não souber.
+# USAGE READERS — each prints a number 0-100 (the higher of the 5h and the
+# weekly window) or nothing if unknown.
 # ---------------------------------------------------------------------------
 
 usage_claude() {
-  # Endpoint que o /status do Claude Code consulta. Não é API pública:
-  # pode mudar. Se quebrar, o fallback reativo continua valendo.
+  # Endpoint queried by Claude Code's /status. Not a public API: it may
+  # change. If it breaks, the reactive fallback still applies.
   local cred="$HOME/.claude/.credentials.json" token
   [[ -f "$cred" ]] || return 0
   token=$(jq -r '.claudeAiOauth.accessToken // empty' "$cred" 2>/dev/null) || return 0
@@ -62,22 +61,22 @@ usage_claude() {
 }
 
 usage_codex() {
-  # Precisa de uma ferramenta que leia o uso do Codex, por exemplo:
+  # Needs a tool that reads Codex usage, for example:
   #   uv tool install codex-cli-usage
-  # Ajuste o jq ao JSON que ela imprimir.
+  # Adjust the jq to the JSON it prints.
   command -v codex-cli-usage >/dev/null || return 0
   codex-cli-usage json 2>/dev/null |
     jq -r '[.. | objects | (.used_percent? // .percent? // .utilization?) | numbers] | max // empty' 2>/dev/null
 }
 
 usage_agy() {
-  # Antigravity: sem leitor confiável conhecido. Deixe vazio (desconhecido)
-  # ou plugue aqui uma ferramenta que você confie.
+  # Antigravity: no known reliable reader. Leave empty (unknown) or plug in
+  # a tool you trust here.
   return 0
 }
 
 usage_devin() {
-  # Devin cobra por uso; o controle aqui é o teto diário, não %.
+  # Devin bills per use; control here is the daily cap, not a %.
   return 0
 }
 
@@ -105,19 +104,19 @@ status_json() {
     fi
   done
   jq -c --argjson d "$(devin_count_today)" --argjson max "$DEVIN_DAILY_MAX" \
-    --arg perfil "$PROFILE" --arg ts "$(date -Iseconds)" \
-    '. + {devin_pagos_hoje: $d, devin_pagos_max: $max, perfil: $perfil, checked_at: $ts}' <<<"$out"
+    --arg profile "$PROFILE" --arg ts "$(date -Iseconds)" \
+    '. + {devin_paid_today: $d, devin_paid_max: $max, profile: $profile, checked_at: $ts}' <<<"$out"
 }
 
 over() { [[ -n "$1" && "$1" != "null" ]] && awk -v a="$1" -v b="$2" 'BEGIN{exit !(a>=b)}'; }
 
 pick() {
   local role="$1" routes st reasons=() warn=() entry p pct capped
-  routes=$(jq -c --arg pf "$PROFILE" --arg r "$role" '.perfis[$pf][$r] // empty' "$MODELS")
+  routes=$(jq -c --arg pf "$PROFILE" --arg r "$role" '.profiles[$pf][$r] // empty' "$MODELS")
   if [[ -z "$routes" ]]; then
     jq -nc --arg r "$role" --arg pf "$PROFILE" \
-      --argjson have "$(jq -c --arg pf "$PROFILE" '.perfis[$pf] // {} | keys' "$MODELS")" \
-      '{error:"papel \($r) não existe no perfil \($pf)", papeis:$have}'
+      --argjson have "$(jq -c --arg pf "$PROFILE" '.profiles[$pf] // {} | keys' "$MODELS")" \
+      '{error:"role \($r) does not exist in profile \($pf)", roles:$have}'
     exit 2
   fi
   st=$(status_json)
@@ -128,44 +127,44 @@ pick() {
   local wjson; wjson=$(printf '%s\n' "${warn[@]:-}" | jq -R . | jq -sc 'map(select(length>0))')
 
   while IFS= read -r entry; do
-    p=$(jq -r .provider <<<"$entry"); capped=$(jq -r '.teto_diario // false' <<<"$entry")
+    p=$(jq -r .provider <<<"$entry"); capped=$(jq -r '.daily_cap // false' <<<"$entry")
     if [[ "$capped" == "true" ]] && (( $(devin_count_today) >= DEVIN_DAILY_MAX )); then
-      reasons+=("$p/$(jq -r .model <<<"$entry"): teto diário ($DEVIN_DAILY_MAX) atingido"); continue
+      reasons+=("$p/$(jq -r .model <<<"$entry"): daily cap ($DEVIN_DAILY_MAX) reached"); continue
     fi
     pct=$(jq -r --arg p "$p" '.[$p] // empty' <<<"$st")
     if over "$pct" "$THRESHOLD"; then reasons+=("$p ${pct}% >= ${THRESHOLD}%"); continue; fi
     jq -c --arg r "$role" --arg pf "$PROFILE" --argjson w "$wjson" \
-      --arg why "$(IFS='; '; echo "${reasons[*]:-primeira opção disponível}")" \
-      '{papel:$r, perfil:$pf, provider, agent, model, teto_diario:(.teto_diario // false), reason:$why, warn:$w}' <<<"$entry"
+      --arg why "$(IFS='; '; echo "${reasons[*]:-first option available}")" \
+      '{role:$r, profile:$pf, provider, agent, model, daily_cap:(.daily_cap // false), reason:$why, warn:$w}' <<<"$entry"
     return 0
   done < <(jq -c '.[]' <<<"$routes")
 
   jq -nc --arg r "$role" --arg pf "$PROFILE" --arg why "$(IFS='; '; echo "${reasons[*]}")" \
-    '{papel:$r, perfil:$pf, provider:null, reason:("nenhuma rota disponível: " + $why)}'
+    '{role:$r, profile:$pf, provider:null, reason:("no route available: " + $why)}'
   return 1
 }
 
 profile_cmd() {
   if [[ -z "${1:-}" ]]; then
-    jq -c '{perfil_ativo, disponiveis:(.perfis|keys)}' "$MODELS"; return
+    jq -c '{active_profile, available:(.profiles|keys)}' "$MODELS"; return
   fi
-  jq -e --arg p "$1" '.perfis[$p]' "$MODELS" >/dev/null || { echo "{\"error\":\"perfil $1 não existe\"}"; exit 2; }
+  jq -e --arg p "$1" '.profiles[$p]' "$MODELS" >/dev/null || { echo "{\"error\":\"profile $1 does not exist\"}"; exit 2; }
   local tmp; tmp=$(mktemp)
-  jq --arg p "$1" '.perfil_ativo = $p' "$MODELS" >"$tmp" && cat "$tmp" >"$MODELS" && rm -f "$tmp"
-  jq -c '{perfil_ativo}' "$MODELS"
+  jq --arg p "$1" '.active_profile = $p' "$MODELS" >"$tmp" && cat "$tmp" >"$MODELS" && rm -f "$tmp"
+  jq -c '{active_profile}' "$MODELS"
 }
 
 mark() {
-  [[ "${1:-}" == "devin" ]] || { echo "uso: mark devin" >&2; exit 2; }
+  [[ "${1:-}" == "devin" ]] || { echo "usage: mark devin" >&2; exit 2; }
   mkdir -p "$STATE_DIR"
   echo $(( $(devin_count_today) + 1 )) >"$STATE_DIR/devin-$(date +%F)"
   devin_count_today
 }
 
 case "${1:-}" in
-  status) status_json ;;
-  pick)   pick "${2:?papel: dev-front|dev-back|dev-back-2|senior|qa}" ;;
-  perfil) profile_cmd "${2:-}" ;;
-  mark)   mark "${2:-}" ;;
-  *) sed -n '2,33p' "$0"; exit 2 ;;
+  status)  status_json ;;
+  pick)    pick "${2:?role: dev-front|dev-back|dev-back-2|senior|qa}" ;;
+  profile) profile_cmd "${2:-}" ;;
+  mark)    mark "${2:-}" ;;
+  *) sed -n '2,30p' "$0"; exit 2 ;;
 esac

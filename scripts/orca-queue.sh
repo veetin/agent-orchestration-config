@@ -1,61 +1,64 @@
 #!/usr/bin/env bash
-# orca-queue.sh — filas dos bots (refinador, devs do CTO, QA) com ordem fixa.
+# orca-queue.sh — bot queues (refiner, CTO devs, QA) with a fixed order.
 #
-# Os bots NÃO decidem a ordem: chamam este script.
+# Bots do NOT decide the order: they call this script.
 #
-#   orca-queue.sh active refino           nº de issues em orca:refinando (todas as orgs)
-#   orca-queue.sh marker <classe>         texto do comentário de entrada na fila
-#   orca-queue.sh list <fila>             fila ordenada (JSON, uma linha por item)
-#   orca-queue.sh next <fila>             primeiro da fila (JSON) ou vazio
-#   orca-queue.sh served <fila> <owner/repo>   registra que o repo foi atendido
+#   orca-queue.sh active refine            number of issues in orca:refining (all owners)
+#   orca-queue.sh marker <class>           hidden marker line for the "queued" comment
+#   orca-queue.sh list <queue>             ordered queue (JSON, one line per item)
+#   orca-queue.sh next <queue>             first item (JSON) or empty
+#   orca-queue.sh served <queue> <owner/repo>   record that the repo was served
 #
-# Filas e labels:
-#   refino → issues com  orca:fila-refino
-#   dev    → issues com  orca:aguardando-fila   (fila do CTO)
-#   qa     → PRs    com  orca:fila-qa
+# Queues and labels:
+#   refine → issues with  orca:queue-refine
+#   dev    → issues with  orca:queued        (CTO queue)
+#   qa     → PRs    with  orca:queue-qa
 #
-# Ordem (do mais importante ao menos):
-#   1. classe   (label orca:urgente sempre vira "urgente")
-#        refino: urgente > redividir > retorno > normal
-#        dev:    urgente > tentativa > desbloqueada > normal
-#        qa:     urgente > tentativa > normal
-#   2. prioridade: orca:prioridade-alta (ou p0*/p1*) > média (sem label, p2*)
-#                  > orca:prioridade-baixa (ou p3*)
-#   3. hora de entrada na fila (do comentário marcador; a mais antiga primeiro)
-#   4. repo atendido há mais tempo (desempate)
-#   Com ORCA_QUEUE_FAIR=1, o item 4 passa à frente do 3 (reveza entre repos).
+# Order (most important first):
+#   1. class   (label orca:urgent always becomes "urgent")
+#        refine: urgent > resplit > reply > normal
+#        dev:    urgent > retry > unblocked > normal
+#        qa:     urgent > retry > normal
+#   2. priority: orca:priority-high (or p0*/p1*) > medium (no label, p2*)
+#                > orca:priority-low (or p3*)
+#   3. time it entered the queue (from the marker; oldest first)
+#   4. repo served longest ago (tie-break)
+#   With ORCA_QUEUE_FAIR=1, item 4 goes before item 3 (rotates between repos).
+#
+# Marker format (hidden comment the bots post when queuing):
+#   <!-- orca-queue: class=<class> entered=<UTC ISO time> -->
 #
 # Config:
-#   ORCA_OWNERS="veetin Clickpto"   donos (usuário/org) onde procurar
-#   ORCA_QUEUE_STATE=~/.orca/queue  onde guarda "último atendido" por repo
-# Requer: gh autenticado, jq.
+#   ORCA_OWNERS="veetin Clickpto"   users/orgs to search
+#   ORCA_QUEUE_STATE=~/.orca/queue  where "last served" per repo is stored
+# Requires: gh (authenticated), jq.
 
 set -uo pipefail
 
-# AJUSTE: donos (usuário/org) dos repos da POC, separados por espaço
+# ADJUST: owners (user/org) of the repos in the flow, space separated
 OWNERS="${ORCA_OWNERS:-veetin Clickpto}"
 STATE="${ORCA_QUEUE_STATE:-$HOME/.orca/queue}"
 FAIR="${ORCA_QUEUE_FAIR:-0}"
 GH="${ORCA_GH:-gh}"
 
 die() { echo "$*" >&2; exit 2; }
-[[ -n "$OWNERS" ]] || die "defina ORCA_OWNERS (ex.: export ORCA_OWNERS=\"veetin Clickpto\")"
+[[ -n "$OWNERS" ]] || die "set ORCA_OWNERS (e.g. export ORCA_OWNERS=\"veetin Clickpto\")"
 
 label_of() {
   case "$1" in
-    refino) echo "orca:fila-refino" ;;
-    dev)    echo "orca:aguardando-fila" ;;
-    qa)     echo "orca:fila-qa" ;;
-    *) die "fila desconhecida: $1 (refino|dev|qa)" ;;
+    refine) echo "orca:queue-refine" ;;
+    dev)    echo "orca:queued" ;;
+    qa)     echo "orca:queue-qa" ;;
+    *) die "unknown queue: $1 (refine|dev|qa)" ;;
   esac
 }
 kind_of() { [[ "$1" == "qa" ]] && echo prs || echo issues; }
 
-class_rank() { # class_rank <fila> <classe>
+class_rank() { # class_rank <queue> <class>
   case "$1:$2" in
-    *:urgente) echo 0 ;;
-    refino:redividir|dev:tentativa|qa:tentativa) echo 1 ;;
-    refino:retorno|dev:desbloqueada) echo 2 ;;
+    *:urgent) echo 0 ;;
+    refine:resplit|dev:retry|qa:retry) echo 1 ;;
+    refine:reply|dev:unblocked) echo 2 ;;
     *) echo 3 ;;
   esac
 }
@@ -70,13 +73,13 @@ search() { # search <issues|prs> <label>
   echo "$out"
 }
 
-marker_of() { # marker_of <owner/repo> <number> → "classe entrou" do último marcador
+marker_of() { # marker_of <owner/repo> <number> → "class entered" from the last marker
   $GH api "repos/$1/issues/$2/comments?per_page=100" 2>/dev/null |
-    jq -r '[.[] | .body | capture("<!-- orca-fila: classe=(?<c>[a-z]+) entrou=(?<t>[0-9TZ:+-]+) -->")]
+    jq -r '[.[] | .body | capture("<!-- orca-queue: class=(?<c>[a-z]+) entered=(?<t>[0-9TZ:+-]+) -->")]
            | last | if . then "\(.c) \(.t)" else empty end' 2>/dev/null
 }
 
-last_served() { # epoch do último atendimento do repo nesta fila (0 se nunca)
+last_served() { # epoch of the repo's last service in this queue (0 if never)
   local f="$STATE/$1/$(echo "$2" | tr '/' '_')"
   [[ -f "$f" ]] && cat "$f" || echo 0
 }
@@ -94,32 +97,32 @@ list_queue() {
     read -r cls entered <<<"$(marker_of "$repo" "$num")"
     cls="${cls:-normal}"
     [[ -z "${entered:-}" ]] && entered=$(jq -r .updatedAt <<<"$it")
-    jq -e 'index("orca:urgente")' <<<"$labels" >/dev/null && cls="urgente"
-    prio=$(jq -r 'if any(.[]; .=="orca:prioridade-alta" or test("^p[01]([^0-9]|$)")) then 0
-                  elif any(.[]; .=="orca:prioridade-baixa" or test("^p3([^0-9]|$)")) then 2
+    jq -e 'index("orca:urgent")' <<<"$labels" >/dev/null && cls="urgent"
+    prio=$(jq -r 'if any(.[]; .=="orca:priority-high" or test("^p[01]([^0-9]|$)")) then 0
+                  elif any(.[]; .=="orca:priority-low" or test("^p3([^0-9]|$)")) then 2
                   else 1 end' <<<"$labels")
     jq -nc --arg repo "$repo" --argjson n "$num" --arg url "$(jq -r .url <<<"$it")" \
       --arg title "$(jq -r .title <<<"$it")" --arg cls "$cls" \
       --argjson cr "$(class_rank "$q" "$cls")" --argjson pr "$prio" \
       --arg entered "$entered" --argjson ee "$(to_epoch "$entered")" \
       --argjson ls "$(last_served "$q" "$repo")" \
-      '{repo:$repo, number:$n, url:$url, title:$title, classe:$cls, prioridade:(["alta","média","baixa"][$pr]),
-        entrou:$entered, _k:[$cr,$pr,$ee,$ls]}'
+      '{repo:$repo, number:$n, url:$url, title:$title, class:$cls, priority:(["high","medium","low"][$pr]),
+        entered:$entered, _k:[$cr,$pr,$ee,$ls]}'
   done | jq -sc --argjson fair "$FAIR" '
       sort_by(if $fair == 1 then [._k[0], ._k[1], ._k[3], ._k[2]] else ._k end)
-      | to_entries | map(.value + {posicao: (.key + 1)} | del(._k)) | .[]'
+      | to_entries | map(.value + {position: (.key + 1)} | del(._k)) | .[]'
 }
 
 case "${1:-}" in
   active)
-    [[ "${2:-}" == "refino" ]] || die "uso: active refino"
-    search issues "orca:refinando" | jq 'length' ;;
+    [[ "${2:-}" == "refine" ]] || die "usage: active refine"
+    search issues "orca:refining" | jq 'length' ;;
   marker)
-    c="${2:?classe}"; echo "<!-- orca-fila: classe=$c entrou=$(date -u +%Y-%m-%dT%H:%M:%SZ) -->" ;;
-  list) list_queue "${2:?fila: refino|dev|qa}" ;;
-  next) list_queue "${2:?fila: refino|dev|qa}" | head -n1 ;;
+    c="${2:?class}"; echo "<!-- orca-queue: class=$c entered=$(date -u +%Y-%m-%dT%H:%M:%SZ) -->" ;;
+  list) list_queue "${2:?queue: refine|dev|qa}" ;;
+  next) list_queue "${2:?queue: refine|dev|qa}" | head -n1 ;;
   served)
-    q="${2:?fila}"; r="${3:?owner/repo}"; label_of "$q" >/dev/null
+    q="${2:?queue}"; r="${3:?owner/repo}"; label_of "$q" >/dev/null
     mkdir -p "$STATE/$q"; date +%s >"$STATE/$q/$(echo "$r" | tr '/' '_')"; echo ok ;;
-  *) sed -n '2,32p' "$0"; exit 2 ;;
+  *) sed -n '2,37p' "$0"; exit 2 ;;
 esac

@@ -1,5 +1,8 @@
+# Issue template for the Orca agent flow.
+# The visible text is in Portuguese on purpose: tasks and task conversations
+# are written in Portuguese. Label names stay in English.
 name: Tarefa para os agentes (Orca)
-description: Entra no fluxo refinador → CTO → devs → QA do Orca.
+description: Entra no fluxo refiner → CTO → devs → QA do Orca.
 title: "[orca] "
 labels: ["orca"]
 body:
@@ -24,7 +27,7 @@ body:
     id: prioridade
     attributes:
       label: Prioridade
-      description: Define a ordem nas filas dos agentes. Para furar a fila, aplique o label orca:urgente.
+      description: Define a ordem nas filas dos agentes. Para furar a fila, aplique o label orca:urgent.
       options:
         - Média
         - Alta
@@ -38,4 +41,4 @@ body:
     id: gatilho
     attributes:
       label: Gatilho (não apague)
-      value: "@orca refinador"
+      value: "@orca refiner"

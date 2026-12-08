@@ -1,28 +1,29 @@
 #!/usr/bin/env bash
-# orca-reaper.sh — fecha workers do Orca que já terminaram ou ficaram ociosos.
+# orca-reaper.sh — stops Orca workers that already finished or went idle.
 #
-# Roda sozinho (cron/systemd), sem depender dos bots e sem gastar cota de IA.
-# Por padrão é SIMULAÇÃO: só mostra o que pararia. Use --apply para parar.
+# Runs on its own (cron/systemd), independent of the bots and without using
+# AI quota. By default it is a SIMULATION: it only shows what it would stop.
+# Use --apply to actually stop.
 #
-#   orca-reaper.sh                 simulação
-#   orca-reaper.sh --apply         para os workers encontrados
-#   orca-reaper.sh --report        só mostra memória e workers, não decide nada
+#   orca-reaper.sh                 simulation
+#   orca-reaper.sh --apply         stop the workers found
+#   orca-reaper.sh --report        only show memory and workers, decide nothing
 #
-# Regras (ajustáveis por variável de ambiente):
-#   - status terminado (done/completed/finished/failed/error/cancelled)
-#       → para na hora.
-#   - status ocioso (idle/waiting/stalled) sem atividade há mais de
-#     ORCA_IDLE_MIN minutos (padrão 20) → para.
-#   - qualquer worker rodando há mais de ORCA_MAX_HOURS horas (padrão 3)
-#       → para (trava provável).
-#   - se a RAM livre cair abaixo de ORCA_MIN_FREE_MB (padrão 2048),
-#     o idle passa a valer 5 minutos.
+# Rules (adjustable through environment variables):
+#   - finished status (done/completed/finished/failed/error/cancelled)
+#       → stop right away.
+#   - idle status (idle/waiting/stalled) with no activity for more than
+#     ORCA_IDLE_MIN minutes (default 20) → stop.
+#   - any worker running for more than ORCA_MAX_HOURS hours (default 3)
+#       → stop (probably hung).
+#   - if free RAM drops below ORCA_MIN_FREE_MB (default 2048), the idle
+#     limit becomes 5 minutes.
 #
-# AJUSTE depois da Fase 1 do roteiro:
-#   ORCA_LIST_CMD  comando que lista os workers em JSON
-#   ORCA_STOP_CMD  comando que para um worker; {id} vira o id do worker
-# Os nomes de campo do JSON (id, status, horários) são lidos de forma
-# tolerante; confira com --report e ajuste o jq abaixo se precisar.
+# ADJUST after phase 1 of VALIDATION.md:
+#   ORCA_LIST_CMD  command that lists the workers as JSON
+#   ORCA_STOP_CMD  command that stops a worker; {id} becomes the worker id
+# JSON field names (id, status, times) are read tolerantly; check with
+# --report and adjust the jq below if needed.
 #
 # Log: ~/.orca/reaper.log
 
@@ -42,12 +43,12 @@ log() { echo "$(date -Iseconds) $*" | tee -a "$LOG"; }
 free_mb=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 999999)
 if (( free_mb < MIN_FREE_MB )); then
   IDLE_MIN=5
-  log "RAM baixa: ${free_mb} MB livres (< ${MIN_FREE_MB}); idle reduzido para 5 min"
+  log "Low RAM: ${free_mb} MB free (< ${MIN_FREE_MB}); idle limit lowered to 5 min"
 fi
 
-json=$(eval "$LIST_CMD" 2>/dev/null) || { log "ERRO: não consegui listar workers ($LIST_CMD)"; exit 1; }
+json=$(eval "$LIST_CMD" 2>/dev/null) || { log "ERROR: could not list workers ($LIST_CMD)"; exit 1; }
 
-# Normaliza para: id, status, last_activity (epoch), started (epoch), label
+# Normalize to: id, status, last activity (epoch), started (epoch), label
 workers=$(jq -c --argjson now "$(date +%s)" '
   def arr: if type=="array" then . elif (.workers? | type)=="array" then .workers
            elif (.data? | type)=="array" then .data else [] end;
@@ -63,9 +64,9 @@ workers=$(jq -c --argjson now "$(date +%s)" '
   } | select(.id != null)' <<<"$json" 2>/dev/null)
 
 if [[ "$MODE" == "--report" ]]; then
-  echo "RAM livre: ${free_mb} MB"
-  echo "Workers:"; [[ -n "$workers" ]] && jq -r '"  \(.id)  \(.status)  \(.label)"' <<<"$workers" || echo "  (nenhum)"
-  echo; echo "Processos que mais usam memória:"
+  echo "Free RAM: ${free_mb} MB"
+  echo "Workers:"; [[ -n "$workers" ]] && jq -r '"  \(.id)  \(.status)  \(.label)"' <<<"$workers" || echo "  (none)"
+  echo; echo "Processes using the most memory:"
   ps -eo pid,rss,etime,comm --sort=-rss 2>/dev/null | head -n 11 | awk 'NR==1{print "  " $0; next}{printf "  %s %d MB %s %s\n",$1,$2/1024,$3,$4}'
   exit 0
 fi
@@ -79,14 +80,14 @@ while IFS= read -r w; do
 
   case "$st" in
     done|completed|complete|finished|failed|error|errored|cancelled|canceled|exited)
-      reason="terminado ($st)" ;;
+      reason="finished ($st)" ;;
     idle|waiting|stalled|paused)
       if [[ -n "$last" ]] && (( (now - last) / 60 >= IDLE_MIN )); then
-        reason="ocioso há $(( (now - last) / 60 )) min"
+        reason="idle for $(( (now - last) / 60 )) min"
       fi ;;
   esac
   if [[ -z "$reason" && -n "$started" ]] && (( (now - started) / 3600 >= MAX_HOURS )); then
-    reason="rodando há $(( (now - started) / 3600 ))h (limite ${MAX_HOURS}h)"
+    reason="running for $(( (now - started) / 3600 ))h (limit ${MAX_HOURS}h)"
   fi
   [[ -z "$reason" ]] && continue
 
@@ -94,13 +95,13 @@ while IFS= read -r w; do
   if [[ "$MODE" == "--apply" ]]; then
     cmd="${STOP_CMD//\{id\}/$id}"
     if eval "$cmd" >/dev/null 2>&1; then
-      stopped=$((stopped + 1)); log "PAROU $id [$reason] $label"
+      stopped=$((stopped + 1)); log "STOPPED $id [$reason] $label"
     else
-      log "FALHOU ao parar $id [$reason] ($cmd)"
+      log "FAILED to stop $id [$reason] ($cmd)"
     fi
   else
-    log "SIMULAÇÃO pararia $id [$reason] $label"
+    log "SIMULATION would stop $id [$reason] $label"
   fi
 done <<<"$workers"
 
-log "fim: ${candidates} candidato(s), ${stopped} parado(s), RAM livre ${free_mb} MB, modo ${MODE}"
+log "done: ${candidates} candidate(s), ${stopped} stopped, free RAM ${free_mb} MB, mode ${MODE}"

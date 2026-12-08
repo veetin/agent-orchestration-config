@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# install.sh — copia a configuração deste repositório para o Orca (~/.orca).
+# install.sh — copies this repository's configuration into Orca (~/.orca).
 #
-#   ./install.sh             instala/atualiza
-#   ./install.sh --dry-run   só mostra o que faria
-#   ./install.sh --force-models   sobrescreve também ~/.orca/orca-models.json
+#   ./install.sh                 install/update
+#   ./install.sh --dry-run       only show what it would do
+#   ./install.sh --force-models  also overwrite ~/.orca/orca-models.json
 #
-# O que faz:
-#   - SOUL.md de cada bot → ~/.orca/bots/<bot>/SOUL.md (com backup do atual)
-#   - prompts dos workers → ~/.orca/bots/cto/workers e ~/.orca/bots/qa/workers
-#   - scripts → ~/.orca/bots/<bot>/scripts (cada bot recebe os que usa)
-#   - config/orca-models.json → ~/.orca/orca-models.json  (só se não existir,
-#     para não apagar suas escolhas de modelo; use --force-models)
+# What it does:
+#   - each bot's SOUL.md → ~/.orca/bots/<bot>/SOUL.md (backs up the current one)
+#   - worker prompts → ~/.orca/bots/cto/workers and ~/.orca/bots/qa/workers
+#   - scripts → ~/.orca/bots/<bot>/scripts (each bot gets the ones it uses)
+#   - config/orca-models.json → ~/.orca/orca-models.json (only if missing, so
+#     your model choices are kept; use --force-models)
 #   - scripts/orca-reaper.sh → ~/.orca/orca-reaper.sh
 #
-# Os bots precisam já existir no Orca (crie pela tela: Bots → +). Bot que não
-# existe é pulado com aviso. Se seus bots têm outros nomes de pasta, use:
-#   ORCA_BOT_REFINADOR=meu-refinador ORCA_BOT_CTO=... ORCA_BOT_QA=... ./install.sh
+# The bots must already exist in Orca (create them on screen: Bots → +). A bot
+# that does not exist is skipped with a warning. If your bots use other
+# folder names:
+#   ORCA_BOT_REFINER=my-refiner ORCA_BOT_CTO=... ORCA_BOT_QA=... ./install.sh
 
 set -euo pipefail
 
@@ -28,45 +29,45 @@ for a in "$@"; do
     --dry-run) DRY=1 ;;
     --force-models) FORCE_MODELS=1 ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
-    *) echo "opção desconhecida: $a" >&2; exit 2 ;;
+    *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
 
 declare -A NAME=(
-  [refinador]="${ORCA_BOT_REFINADOR:-refinador}"
+  [refiner]="${ORCA_BOT_REFINER:-refiner}"
   [cto]="${ORCA_BOT_CTO:-cto}"
   [qa]="${ORCA_BOT_QA:-qa}"
 )
 declare -A SCRIPTS=(
-  [refinador]="orca-queue.sh"
+  [refiner]="orca-queue.sh"
   [cto]="orca-quota.sh orca-queue.sh"
   [qa]="orca-quota.sh orca-queue.sh"
 )
 declare -A WORKERS=(
-  [refinador]=""
+  [refiner]=""
   [cto]="dev.md senior.md"
   [qa]="qa.md"
 )
 
 STAMP="$(date +%Y%m%d-%H%M%S)"
 run() { if (( DRY )); then echo "  [dry-run] $*"; else "$@"; fi; }
-put() { # put <origem> <destino> [modo]
+put() { # put <from> <to> [mode]
   local from="$1" to="$2" mode="${3:-644}"
-  if [[ -f "$to" ]] && cmp -s "$from" "$to"; then echo "  = $to (igual)"; return; fi
+  if [[ -f "$to" ]] && cmp -s "$from" "$to"; then echo "  = $to (unchanged)"; return; fi
   run mkdir -p "$(dirname "$to")"
   run install -m "$mode" "$from" "$to"
   echo "  → $to"
 }
 
-echo "Orca em: $ORCA"
-[[ -d "$ORCA" ]] || { echo "ERRO: $ORCA não existe. O Orca está instalado?"; exit 1; }
+echo "Orca at: $ORCA"
+[[ -d "$ORCA" ]] || { echo "ERROR: $ORCA does not exist. Is Orca installed?"; exit 1; }
 
 missing=()
-for role in refinador cto qa; do
+for role in refiner cto qa; do
   dir="$BOTS/${NAME[$role]}"
   echo "Bot $role ($dir):"
   if [[ ! -d "$dir" ]]; then
-    echo "  ! não existe — crie o bot '${NAME[$role]}' no Orca e rode de novo"
+    echo "  ! missing — create bot '${NAME[$role]}' in Orca and run again"
     missing+=("${NAME[$role]}"); continue
   fi
   if [[ -f "$dir/SOUL.md" ]] && ! cmp -s "$SRC/bots/$role/SOUL.md" "$dir/SOUL.md"; then
@@ -78,9 +79,9 @@ for role in refinador cto qa; do
   for s in ${SCRIPTS[$role]}; do put "$SRC/scripts/$s" "$dir/scripts/$s" 755; done
 done
 
-echo "Configuração de modelos:"
+echo "Model configuration:"
 if [[ -f "$ORCA/orca-models.json" && $FORCE_MODELS -eq 0 ]]; then
-  echo "  = $ORCA/orca-models.json mantido (suas escolhas). Use --force-models para sobrescrever."
+  echo "  = $ORCA/orca-models.json kept (your choices). Use --force-models to overwrite."
 else
   if [[ -f "$ORCA/orca-models.json" ]]; then
     run cp "$ORCA/orca-models.json" "$ORCA/orca-models.json.bak-$STAMP"
@@ -94,11 +95,11 @@ put "$SRC/scripts/orca-reaper.sh" "$ORCA/orca-reaper.sh" 755
 
 echo
 if (( ${#missing[@]} )); then
-  echo "Faltam bots: ${missing[*]}. Crie no Orca e rode ./install.sh de novo."
+  echo "Missing bots: ${missing[*]}. Create them in Orca and run ./install.sh again."
 fi
-echo "Lembretes:"
-echo "  - SOUL.md alterado vale para conversas NOVAS do bot."
-echo "  - Agente/modelo dos bots é escolhido na tela do Orca, não aqui."
-echo "  - Reaper no cron: */5 * * * * $ORCA/orca-reaper.sh --apply >/dev/null 2>&1"
-(( DRY )) && echo "(dry-run: nada foi alterado)"
+echo "Reminders:"
+echo "  - A changed SOUL.md applies to the bot's NEW conversations."
+echo "  - Bot agent/model is chosen on the Orca screen, not here."
+echo "  - Reaper in cron: */5 * * * * $ORCA/orca-reaper.sh --apply >/dev/null 2>&1"
+(( DRY )) && echo "(dry-run: nothing was changed)"
 exit 0

@@ -1,49 +1,51 @@
 #!/usr/bin/env bash
-# Cria (ou atualiza) os labels do fluxo Orca num repositório.
+# Creates (or updates) the Orca flow labels in a repository.
 #
-# Uso:
-#   ./orca-labels.sh owner/repo                      # só os labels do fluxo
-#   ./orca-labels.sh owner/repo apps/console apps/api  # + labels area:<pasta> (monorepo)
+# Usage:
+#   ./orca-labels.sh owner/repo                        # flow labels only
+#   ./orca-labels.sh owner/repo apps/console apps/api  # + area:<folder> labels (monorepo)
+#   ./orca-labels.sh owner/repo --remove               # remove the flow labels
 #
-# Precisa do gh autenticado com permissão de escrita no repo.
-# Para remover tudo depois da POC: ./orca-labels.sh owner/repo --remove
+# Needs gh authenticated with write access to the repo.
+# Note: --force overwrites color/description of an existing label with the
+# same name (e.g. area:console). Other labels in the repo are untouched.
 
 set -euo pipefail
 
-REPO="${1:?informe owner/repo}"
+REPO="${1:?usage: orca-labels.sh owner/repo [area...] | --remove}"
 shift || true
 
 LABELS=(
-  "orca|5319e7|Gatilho: issue entra no fluxo dos agentes do Orca"
-  "orca:refinando|c5def5|Refinador trabalhando"
-  "orca:precisa-info|fbca04|Aguardando resposta humana na issue"
-  "orca:aguardando-aprovacao|fbca04|Refinamento pronto, aguardando aprovação"
-  "orca:aprovado|0e8a16|Aprovado por humano para desenvolvimento"
-  "orca:aguardando-fila|d4c5f9|Aprovado, esperando dev livre ou área livre"
-  "orca:em-dev|1d76db|Dev implementando"
-  "orca:em-qa|1d76db|QA validando"
-  "orca:pronto-pra-merge|0e8a16|QA aprovou, PR aguardando revisão humana"
-  "orca:precisa-humano|b60205|Reprovado na 3a tentativa ou travado"
-  "orca:tentativa-1|ededed|1a tentativa (dev)"
-  "orca:tentativa-2|ededed|2a tentativa (mesmo dev)"
-  "orca:tentativa-3|ededed|3a tentativa (sênior, Opus)"
-  "orca:front|bfdadc|Tarefa de frontend"
-  "orca:back|bfdadc|Tarefa de backend"
-  "orca:complexa|e99695|Marcada pelo refinador como complexa"
-  "orca:aguardando-divisao|fbca04|Tarefa grande: plano de divisão aguardando aprovação"
-  "orca:epico|5319e7|Tarefa dividida em sub-issues; só acompanha as filhas"
-  "orca:bloqueada|d4c5f9|Sub-issue esperando dependências serem mergeadas"
-  "orca:fila-refino|d4c5f9|Na fila do refinador (limite de 2 ao mesmo tempo)"
-  "orca:fila-qa|d4c5f9|PR na fila do QA (limite de 2 ao mesmo tempo)"
-  "orca:urgente|b60205|Passa na frente em todas as filas"
-  "orca:prioridade-alta|d93f0b|Prioridade alta nas filas"
-  "orca:prioridade-baixa|c2e0c6|Prioridade baixa nas filas"
+  "orca|5319e7|Gate: issue enters the Orca agent flow"
+  "orca:refining|c5def5|Refiner working on it"
+  "orca:needs-info|fbca04|Waiting for a human answer on the issue"
+  "orca:awaiting-approval|fbca04|Refinement ready, waiting for approval"
+  "orca:approved|0e8a16|Approved by a human for development"
+  "orca:queued|d4c5f9|Approved, waiting for a free dev or a free area"
+  "orca:in-dev|1d76db|Dev implementing"
+  "orca:in-qa|1d76db|QA validating"
+  "orca:ready-to-merge|0e8a16|QA approved, PR waiting for human review"
+  "orca:needs-human|b60205|Rejected on the 3rd attempt or stuck"
+  "orca:attempt-1|ededed|1st attempt (dev)"
+  "orca:attempt-2|ededed|2nd attempt (same dev)"
+  "orca:attempt-3|ededed|3rd attempt (senior)"
+  "orca:front|bfdadc|Frontend task"
+  "orca:back|bfdadc|Backend task"
+  "orca:complex|e99695|Marked complex by the refiner"
+  "orca:awaiting-split|fbca04|Large task: split plan waiting for approval"
+  "orca:epic|5319e7|Split into sub-issues; only tracks the children"
+  "orca:blocked|d4c5f9|Sub-issue waiting for dependencies to be merged"
+  "orca:queue-refine|d4c5f9|In the refiner queue (limit of 2 at a time)"
+  "orca:queue-qa|d4c5f9|PR in the QA queue (limit of 2 at a time)"
+  "orca:urgent|b60205|Jumps ahead in every queue"
+  "orca:priority-high|d93f0b|High priority in the queues"
+  "orca:priority-low|c2e0c6|Low priority in the queues"
 )
 
 if [[ "${1:-}" == "--remove" ]]; then
   for entry in "${LABELS[@]}"; do
     name="${entry%%|*}"
-    gh label delete "$name" -R "$REPO" --yes 2>/dev/null && echo "removido: $name" || true
+    gh label delete "$name" -R "$REPO" --yes 2>/dev/null && echo "removed: $name" || true
   done
   exit 0
 fi
@@ -54,8 +56,8 @@ for entry in "${LABELS[@]}"; do
   echo "ok: $name"
 done
 
-# Labels de área para monorepo (opcional)
+# Area labels for monorepos (optional)
 for area in "$@"; do
-  gh label create "area:$area" -R "$REPO" --color "c2e0c6" --description "Subprojeto $area" --force
+  gh label create "area:$area" -R "$REPO" --color "c2e0c6" --description "Subproject $area" --force
   echo "ok: area:$area"
 done

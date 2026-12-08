@@ -1,159 +1,141 @@
 # agent-orchestration-config
 
-Configuração do fluxo de agentes com Bots do Orca (POC): regras dos bots,
-prompts dos workers, modelos por papel, filas, scripts e roteiro de validação.
+Configuration for an agent development flow running on Orca Bots (POC):
+bot rules, worker prompts, models per role, queues, scripts and a
+validation guide.
 
-## Instalar / atualizar no computador do Orca
+**Language convention:** rules, labels, scripts and docs are in English.
+**Tasks and task conversations are in Brazilian Portuguese**: issue texts,
+the issue template, the refinement section, comments written by bots and
+humans, and PR bodies. Commit messages, branch names and PR titles follow
+each repository's `AGENTS.md`.
+
+## Install / update on the Orca computer
 
 ```
 git clone https://github.com/veetin/agent-orchestration-config
 cd agent-orchestration-config
-./install.sh --dry-run   # confere o que vai copiar
-./install.sh             # copia para ~/.orca
+./install.sh --dry-run   # check what it will copy
+./install.sh             # copy into ~/.orca
 ```
 
-Para atualizar depois: `git pull && ./install.sh`. O `install.sh` faz backup
-do `SOUL.md` atual de cada bot, não sobrescreve o seu `~/.orca/orca-models.json`
-(use `--force-models` para isso) e pula bots que ainda não foram criados na
-tela do Orca. Nas instruções abaixo e no `ROTEIRO.md`, onde estiver "copie
-para `~/.orca/...`", basta rodar o `install.sh`.
+To update later: `git pull && ./install.sh`. `install.sh` backs up each
+bot's current `SOUL.md`, does not overwrite your `~/.orca/orca-models.json`
+(use `--force-models` for that) and skips bots not yet created on the Orca
+screen.
 
----
-
-# POC: fluxo de agentes com Bots do Orca
-
-## O que tem aqui
-
-> Modelos e fallback por cota: veja **`MODELOS-E-FALLBACK.md`**.
+## What is here
 
 ```
-install.sh              copia tudo para ~/.orca (backup + não apaga seus modelos)
-MODELOS-E-FALLBACK.md   como escolher modelos e o que acontece quando a cota acaba
+install.sh              copies everything into ~/.orca (backup + keeps your models)
+VALIDATION.md           step-by-step setup and validation guide
+MODELS-AND-FALLBACK.md  how models are chosen and what happens when quota runs out
 bots/
-  refinador/SOUL.md   bot           refina a issue, pergunta o que faltar
-  cto/SOUL.md         bot           distribui, controla tentativas, dono do estado
-  qa/SOUL.md          bot           valida PRs, só comenta o veredito
+  refiner/SOUL.md       bot: refines the issue, asks what is missing, splits large tasks
+  cto/SOUL.md           bot: dispatches, controls attempts, owns issue/PR state
+  qa/SOUL.md            bot: validates PRs, only comments the verdict
 workers/
-  dev.md              prompt dos devs (front e back)
-  senior.md           prompt do sênior (3a tentativa)
-  qa.md               prompt dos workers de QA (até 2 simultâneos)
+  dev.md                dev prompt (front and back)
+  senior.md             senior prompt (3rd attempt)
+  qa.md                 QA worker prompt (up to 2 at once)
 config/
-  orca-models.json    modelos dos workers por papel e perfis (vai para ~/.orca/)
+  orca-models.json      worker models per role and profiles (goes to ~/.orca/)
 github/
-  ISSUE_TEMPLATE/orca.yml          template que já aplica o label e chama o refinador
-  workflows/orca-label-trigger.yml opcional: label `orca` dispara o fluxo e
-                                   merge de sub-issue avisa o CTO no épico
+  ISSUE_TEMPLATE/orca.yml          template (Portuguese) that applies the label and calls the refiner
+  workflows/orca-label-trigger.yml optional: `orca` label triggers the flow,
+                                   merged sub-issue notifies the CTO on the epic
 scripts/
-  orca-labels.sh      cria/remove os labels do fluxo num repo
-  orca-quota.sh       uso das assinaturas e escolha de rota com fallback
-  orca-reaper.sh      para workers terminados/ociosos (cron a cada 5 min)
-  orca-queue.sh       filas dos bots com ordem fixa (refino, dev, qa)
+  orca-labels.sh        create/remove the flow labels in a repo
+  orca-quota.sh         provider usage and route choice with fallback
+  orca-queue.sh         bot queues with a fixed order (refine, dev, qa)
+  orca-reaper.sh        stops finished/idle workers (cron every 5 min)
 ```
 
-## Decisões
+## Decisions
 
-- Gatilho: label **`orca`**. Status com prefixo `orca:`.
-- **Modelos não são regra.** Bots: agente escolhido na tela de cada bot no
-  Orca (sugestão inicial: refinador e QA em Codex, CTO em Sonnet 5.5 com
-  esforço alto). Workers: `~/.orca/orca-models.json` define, por papel
-  (dev-front, dev-back, dev-back-2, senior, qa), uma lista de opções em
-  ordem de preferência, organizada em perfis (`padrao`, `economia` = tudo em
-  Devin SWE). Trocar perfil: `orca-quota.sh perfil <nome>`. Os `SOUL.md` só
-  falam de papéis.
-- Fallback de cota **só nos workers** (bots têm agente fixo): antes de cada
-  worker o CTO roda `orca-quota.sh pick <papel>`; opção com 95%+ é pulada;
-  opções marcadas `teto_diario` respeitam o limite diário de usos pagos do
-  Devin; erro de limite no meio reabre a mesma tentativa na próxima opção.
-  Aos 90%, o CTO avisa na issue para trocar o agente dos bots manualmente.
-- 3 tentativas: dev → mesmo dev → sênior → `orca:precisa-humano`.
-- Workspace isolado: toda tarefa roda numa worktree própria do Orca, criada
-  pelo CTO a partir da branch principal, com o nome do branch da tarefa.
-  Tentativas e fallback reutilizam a mesma; o QA valida numa worktree de
-  revisão separada; worktrees são removidas depois do merge.
-- Filas com limite: refinador 2 por vez, QA 2, devs 3 (+ 1 por área). Ordem
-  decidida pelo `orca-queue.sh`, não pelo bot: urgente (label
-  `orca:urgente`) → classe (refino: nova divisão > retorno de pergunta;
-  dev: tentativa 2/3 > parte de épico desbloqueada; qa: tentativa) →
-  prioridade (`orca:prioridade-alta`/`-baixa`, ou p0–p3 se o repo tiver;
-  sem label = média; campo no template) → ordem de entrada na fila →
-  repo atendido há mais tempo.
-- Workers não ficam ociosos (RAM): o worker para os processos que abriu; o CTO
-  e o QA param cada worker assim que ele termina, param travados (45 min sem
-  progresso) e fazem faxina a cada acionamento; o `orca-reaper.sh` roda no
-  cron a cada 5 min como rede de segurança, independente dos bots.
-- Tarefa grande: o refinador propõe a divisão (`orca:aguardando-divisao`),
-  você aprova o plano uma vez, ele cria sub-issues já refinadas (aprovadas ou
-  `orca:bloqueada` se dependem de outra) e a original vira `orca:epico`. Uma
-  sub-issue só começa quando as dependências foram mergeadas. Parte maior que
-  o previsto volta ao refinador sem gastar tentativa.
-- Máx. 3 devs simultâneos; nunca dois na mesma área.
-- Toda conversa em issues e PRs.
+- **Gate:** label **`orca`**. Statuses use the `orca:` prefix.
+- **Bots:** refiner, CTO and QA. Devs and senior are CTO workers; QA scales
+  with up to 2 workers of its own.
+- **Approval** of the refined task is **human** (`orca:approved` + comment
+  `@orca cto`).
+- The **CTO** is the only one that changes labels and PR state. QA only
+  comments. Nobody merges.
+- **3 attempts:** dev → same dev → senior → `orca:needs-human`.
+- **Large tasks:** the refiner proposes a split (`orca:awaiting-split`), you
+  approve the plan once, it creates already-refined sub-issues (approved, or
+  `orca:blocked` if they depend on another) and the original becomes
+  `orca:epic`. A sub-issue only starts when its dependencies were merged. A
+  part bigger than expected goes back to the refiner without using an
+  attempt.
+- **Isolated workspace:** every task runs in its own Orca worktree, created
+  by the CTO from the main branch, named like the task branch. Attempts and
+  fallback reuse it; QA validates in a separate review worktree; worktrees
+  are removed after the merge.
+- **No idle workers (RAM):** the worker stops the processes it started; the
+  CTO and QA stop each worker as soon as it finishes, stop stuck ones (45 min
+  without progress) and clean up on every trigger; `orca-reaper.sh` runs in
+  cron every 5 min as a safety net, independent of the bots.
+- **Queues with limits:** refiner 2 at a time, QA 2, devs 3 (+ 1 per area).
+  The order is decided by `orca-queue.sh`, not by the bot: urgent
+  (`orca:urgent` label) → class (refine: re-split > answered question; dev:
+  attempt 2/3 > unblocked epic part; qa: retry) → priority
+  (`orca:priority-high`/`-low`, or p0–p3 if the repo has them; no label =
+  medium; field in the template) → time it entered the queue → repo served
+  longest ago.
+- **Models are not rules.** Bots: agent chosen on each bot's screen in Orca
+  (initial suggestion: refiner and QA on Codex, CTO on Sonnet 5.5 with high
+  effort). Workers: `~/.orca/orca-models.json` defines, per role, a list of
+  options in order of preference, grouped in profiles (`default`, `economy`
+  = everything on Devin SWE). Switch profile: `orca-quota.sh profile <name>`.
+- **Quota fallback only for workers** (bots have a fixed agent): before each
+  worker the CTO runs `orca-quota.sh pick <role>`; options whose provider is
+  at 95%+ are skipped; `daily_cap` options respect the daily limit of paid
+  Devin uses; a limit error mid-task reopens the same attempt with the next
+  option. At 90%, the CTO warns on the issue to switch the bots' agent by
+  hand. Full details: `MODELS-AND-FALLBACK.md`.
+- **All conversation** happens in issues and PRs, in Portuguese.
 
-## Fluxo
+## Flow
 
 ```
-issue + label orca + "@orca refinador"
-  → orca:refinando ⇄ orca:precisa-info
-  → (grande) orca:aguardando-divisao → você aprova → sub-issues + orca:epico
-  → orca:aguardando-aprovacao
-  → (você) orca:aprovado + "@orca cto"
-  → orca:em-dev + orca:tentativa-1  → PR draft
-  → orca:em-qa  → veredito do QA no PR
-      aprovado  → orca:pronto-pra-merge (PR sai de draft, revisão pedida a você)
-      reprovado → tentativa-2 (mesmo dev) → tentativa-3 (sênior) → orca:precisa-humano
+issue + label orca + "@orca refiner"
+  → orca:refining ⇄ orca:needs-info            (or orca:queue-refine)
+  → (large) orca:awaiting-split → you approve → sub-issues + orca:epic
+  → orca:awaiting-approval
+  → (you) orca:approved + "@orca cto"
+  → orca:in-dev + orca:attempt-1 → draft PR     (or orca:queued)
+  → orca:in-qa → QA verdict on the PR           (or orca:queue-qa)
+      approved → orca:ready-to-merge (PR out of draft, your review requested)
+      rejected → attempt-2 (same dev) → attempt-3 (senior) → orca:needs-human
 ```
 
-## Configuração, na ordem
+## Setup order
 
-1. **CLI e skills do Orca:** Settings → General → Orca CLI; depois
-   `orca skills install --skill orca-cli --skill orchestration` e confira
-   `orca status --json` e `orca orchestration run-list --json` (`"ok": true`).
-2. **Repositórios:** adicione a pasta-mãe dos clones ao Orca, importando cada
-   repo separado. Nos monorepos, configure Worktree Shared Paths
-   (Settings → Repository) para `.env`/dependências.
-3. **Labels** em cada repo da POC: `./scripts/orca-labels.sh owner/repo`
-   (monorepo: `./scripts/orca-labels.sh owner/repo apps/console apps/api`).
-4. **Template:** copie `github/ISSUE_TEMPLATE/orca.yml` para
-   `.github/ISSUE_TEMPLATE/` de cada repo.
-5. **Bots** (Bots → + → Start from scratch), um de cada:
-   - nome curto `refinador`, agente à sua escolha, cole o `SOUL.md`;
-   - nome curto `cto`, agente à sua escolha, cole o `SOUL.md`;
-     copie `workers/dev.md` e `workers/senior.md` para
-     `~/.orca/bots/cto/workers/` e `scripts/orca-quota.sh` para
-     `~/.orca/bots/cto/scripts/`;
-   - nome curto `qa`, agente à sua escolha, cole o `SOUL.md`; copie `workers/qa.md`
-     para `~/.orca/bots/qa/workers/` e `scripts/orca-quota.sh` para
-     `~/.orca/bots/qa/scripts/`.
-   Em cada um: Permissions → **Ask for approval** (no primeiro teste),
-   **Look around** desligado, Connectors → GitHub.
-6. **(Opcional) Action:** copie `github/workflows/orca-label-trigger.yml` para
-   `.github/workflows/` e crie o secret `ORCA_TRIGGER_TOKEN`.
+See `VALIDATION.md`. In short:
+1. Orca CLI + orchestration skills; confirm worktree/worker commands and
+   model names.
+2. Repos imported separately in Orca.
+3. Labels (`scripts/orca-labels.sh owner/repo`) and the issue template in
+   each POC repo.
+4. Create the bots `refiner`, `cto`, `qa` on the Orca screen (paste each
+   `SOUL.md`, Permissions → Ask for approval, Look around off, GitHub
+   connector), then `./install.sh`.
+5. Edit `~/.orca/orca-models.json` with the real agent/model names.
+6. Reaper in cron. Optional: the GitHub Action.
 
-## Confirmar no primeiro teste (não verificado)
+## Not confirmed yet (the validation guide tests each)
 
-- [ ] **Formato da menção.** Usei `@orca refinador`, `@orca cto`, `@orca qa`.
-      Confira em Connectors → GitHub como o Orca espera a menção e ajuste nos
-      três `SOUL.md`, no template e na Action.
-- [ ] **Bot aciona bot?** O CTO chama o QA e o QA chama o CTO por menção em
-      comentário. Se o comentário de um bot não acionar o outro: o CTO passa a
-      abrir o worker de QA ele mesmo (`workers/qa.md`) e o bot QA fica só para
-      pedidos manuais.
-- [ ] **Ids de agente e modelo no `worker-start`** (`--agent`): confira em
-      `orca skills get orchestration` os nomes reais e coloque-os em
-      `~/.orca/orca-models.json`.
-- [ ] **Worker em outro repo:** o CTO consegue abrir worker no repo da issue
-      sem ele estar aberto? Teste com uma issue no awall e outra no
-      worker-bankben.
-- [ ] **Dono do PR:** só um bot é dono de um PR por vez. Confirme que o QA
-      consegue comentar e fazer checkout num PR do CTO.
-- [ ] **Ask for approval** pode travar o fluxo a cada comando. Depois de ver
-      o fluxo funcionando, decida o que liberar.
+- [ ] **Mention format.** Assumed `@orca refiner`, `@orca cto`, `@orca qa`.
+- [ ] **Bot triggers bot?** If not: the CTO starts the QA worker itself and
+      the QA bot stays for manual requests.
+- [ ] **Agent/model ids** for `worker-start`.
+- [ ] **Worker in a repo that is not open** in Orca.
+- [ ] **PR ownership:** only one bot owns a PR at a time; confirm QA can
+      comment and check out a CTO-owned PR.
+- [ ] **Worktree and stop-worker commands** of the Orca CLI.
+- [ ] **Usage reading** for Claude and Codex.
+- [ ] **Ask for approval** may stall the flow at every command.
 
-## Primeiro teste sugerido
+## End of the POC
 
-Uma issue simples no awall pelo template. Só o refinador → você aprova → CTO
-com 1 dev → QA. Só depois ligue os 3 devs e os 2 workers de QA.
-
-## Fim da POC
-
-`./scripts/orca-labels.sh owner/repo --remove` apaga os labels do fluxo.
+`./scripts/orca-labels.sh owner/repo --remove` deletes the flow labels.

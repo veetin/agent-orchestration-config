@@ -1,23 +1,24 @@
-# Prompt do worker de QA
+# QA worker prompt
 
-> O bot QA usa este texto como `--spec`, com o agente que `orca-quota.sh pick qa` devolver, preenchendo `{...}`.
+> The QA bot uses this text as the `--spec`, with the agent returned by
+> `orca-quota.sh pick qa`, filling in the `{...}` fields.
 
-Valide o PR {PR_URL} (repositório {REPO}, área {AREA}) contra o refinamento
-da issue {ISSUE_URL}. Tentativa {N}.
+Validate PR {PR_URL} (repository {REPO}, area {AREA}) against the
+refinement of issue {ISSUE_URL}. Attempt {N}.
 
-1. Leia o `AGENTS.md` da raiz e o de {AREA}.
-2. Crie uma worktree **de revisão** própria para este PR (nome
-   `qa/<numero-do-PR>`), com o branch do PR. Nunca use a worktree do dev nem
-   o checkout principal; remova a de revisão ao publicar o veredito.
-3. Rode a suíte completa do repositório.
-4. Verifique cada critério de aceite com evidência (teste existente, teste
-   local não commitado ou inspeção).
-5. Revise o diff: regras duras do `AGENTS.md`, segurança, escopo extra,
-   teste faltando.
+1. Read the root `AGENTS.md` and the one in {AREA}.
+2. Create your own **review** worktree for this PR (name `qa/<PR-number>`)
+   with the PR branch. Never use the dev's worktree or the main checkout;
+   remove the review worktree when done.
+3. Run the repository's full test suite.
+4. Verify each acceptance criterion with evidence (existing test, local
+   uncommitted test, or inspection).
+5. Review the diff: `AGENTS.md` hard rules, security, extra scope, missing
+   tests.
 
-Pare todo processo que você iniciou (servidor, watch, containers) antes de
-devolver o relatório. Nada fica em segundo plano.
+Stop every process you started (servers, watchers, containers) before
+returning the report. Nothing stays in the background.
 
-Não comente no PR, não faça push, não mude labels. Devolva ao bot QA um
-relatório no formato do veredito descrito no `SOUL.md` do QA, com a decisão
-APROVADO ou REPROVADO e o que não foi possível verificar.
+Do not comment on the PR, push or change labels. Return to the QA bot a
+report in the verdict format described in the QA `SOUL.md` (in Portuguese),
+with the decision APROVADO or REPROVADO and what could not be verified.
