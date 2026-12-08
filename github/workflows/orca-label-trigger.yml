@@ -1,0 +1,70 @@
+# OPCIONAL. Dois gatilhos automáticos, usando a SUA conta (o bot só aceita
+# pedidos do dono por padrão):
+#  1. label `orca` adicionado a uma issue → comenta "@orca refinador";
+#  2. sub-issue do fluxo fechada (PR mergeado) → comenta "@orca cto" no
+#     épico, para o CTO liberar as sub-issues que dependiam dela.
+#
+# Requer o secret ORCA_TRIGGER_TOKEN: um fine-grained PAT seu com
+# "Issues: Read and write" neste repositório.
+#
+# Não é necessário se a issue for criada pelo template orca.yml,
+# que já traz a menção no corpo.
+
+name: orca-label-trigger
+
+on:
+  issues:
+    types: [labeled, closed]
+
+permissions: {}
+
+jobs:
+  trigger:
+    if: github.event.action == 'labeled' && github.event.label.name == 'orca'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chamar o refinador
+        env:
+          GH_TOKEN: ${{ secrets.ORCA_TRIGGER_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          # Evita chamar duas vezes se a issue já tem a menção no corpo
+          # ou já está no fluxo.
+          body=$(gh issue view "$ISSUE" -R "$REPO" --json body,labels \
+            --jq '.body + " " + ([.labels[].name] | join(" "))')
+          if grep -qE '@orca refinador|orca:' <<<"$body"; then
+            echo "Já está no fluxo; nada a fazer."
+            exit 0
+          fi
+          # Se o refinador já está com 2 em andamento, entra direto na fila
+          # (evita abrir várias sessões ao rotular muitas issues de uma vez).
+          owner="${REPO%%/*}"
+          busy=$(gh search issues --owner "$owner" --label "orca:refinando" \
+            --state open --json number --jq 'length' 2>/dev/null || echo 0)
+          if [ "${busy:-0}" -ge 2 ]; then
+            gh issue edit "$ISSUE" -R "$REPO" --add-label "orca:fila-refino"
+            gh issue comment "$ISSUE" -R "$REPO" --body "Na fila de refinamento (normal).
+          <!-- orca-fila: classe=normal entrou=$(date -u +%Y-%m-%dT%H:%M:%SZ) -->"
+            exit 0
+          fi
+          gh issue comment "$ISSUE" -R "$REPO" --body "@orca refinador"
+
+  unblock:
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.issue.state_reason == 'completed' &&
+      contains(github.event.issue.labels.*.name, 'orca')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Avisar o CTO no épico
+        env:
+          GH_TOKEN: ${{ secrets.ORCA_TRIGGER_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          epic=$(gh issue view "$ISSUE" -R "$REPO" --json body \
+            --jq '.body | capture("\\*\\*Épico:\\*\\* #(?<n>[0-9]+)").n // empty')
+          if [ -z "$epic" ]; then echo "Não é sub-issue; nada a fazer."; exit 0; fi
+          gh issue comment "$epic" -R "$REPO" \
+            --body "#$ISSUE foi concluída. @orca cto verificar dependências liberadas."

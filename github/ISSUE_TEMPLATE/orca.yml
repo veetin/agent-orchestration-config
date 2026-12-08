@@ -1,0 +1,41 @@
+name: Tarefa para os agentes (Orca)
+description: Entra no fluxo refinador → CTO → devs → QA do Orca.
+title: "[orca] "
+labels: ["orca"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta issue vai para os agentes do Orca. O refinador lê, pergunta o que faltar
+        aqui nos comentários e prepara a tarefa para você aprovar.
+  - type: textarea
+    id: pedido
+    attributes:
+      label: O que precisa ser feito
+      description: Pode ser curto. O refinador completa.
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Área / subprojeto (monorepo)
+      description: Pasta do subprojeto, ex. apps/console. Deixe vazio se não souber.
+  - type: dropdown
+    id: prioridade
+    attributes:
+      label: Prioridade
+      description: Define a ordem nas filas dos agentes. Para furar a fila, aplique o label orca:urgente.
+      options:
+        - Média
+        - Alta
+        - Baixa
+      default: 0
+  - type: textarea
+    id: aceite
+    attributes:
+      label: Como saber que ficou pronto (opcional)
+  - type: textarea
+    id: gatilho
+    attributes:
+      label: Gatilho (não apague)
+      value: "@orca refinador"
