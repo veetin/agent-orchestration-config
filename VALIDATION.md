@@ -35,28 +35,32 @@ below are written in Portuguese on purpose.
 
 ## Phase 1 — CLI and orchestration (30 min)
 
-1. Settings → General → **Orca CLI** → register.
+1. Settings → General → **Command line**: turn on **orca-ide in other
+   terminals** (Orca's own terminals already have it), and in **Orca skill
+   for agents** click install for every agent you use (Devin included).
+   The CLI command is `orca-ide` (not `orca`: on Ubuntu, `orca` is the GNOME
+   screen reader).
 2. Terminal:
    ```
-   orca skills install --skill orca-cli --skill orchestration
-   orca status --json
-   orca orchestration run-list --json
+   orca-ide skills install --skill orca-cli --skill orchestration
+   orca-ide status --json
+   orca-ide orchestration run-list --json
    ```
 3. Find the agent ids and how to choose a model:
    ```
-   orca skills get orchestration
+   orca-ide skills get orchestration
    ```
    Write down the agent ids and model names of everything you want to use
    (Claude, Codex, Gemini/agy, Devin and its models, including SWE).
 4. Test a real worker inside awall, in its own worktree:
    ```
-   orca skills get orca-cli        # how to create a worktree from the CLI
-   orca worktree create ...         # test worktree in awall, e.g. chore/0-orca-test
-   orca orchestration worker-start --spec "List the root files and finish." --worktree <created-worktree> --agent codex --json
-   orca orchestration check --wait --types worker_done,escalation,question --timeout-ms 300000 --json
-   orca orchestration worker-list --json
+   orca-ide skills get orca-cli        # how to create a worktree from the CLI
+   orca-ide worktree create ...         # test worktree in awall, e.g. chore/0-orca-test
+   orca-ide orchestration worker-start --spec "List the root files and finish." --worktree <created-worktree> --agent codex --json
+   orca-ide orchestration check --wait --types worker_done,escalation,question --timeout-ms 300000 --json
+   orca-ide orchestration worker-list --json
    ```
-5. Find the command that **stops** a worker (`orca skills get
+5. Find the command that **stops** a worker (`orca-ide skills get
    orchestration`) and test it on a test worker.
 6. Models: run `./install.sh` (or copy `config/orca-models.json` to
    `~/.orca/orca-models.json`) and replace `agent`/`model` with the real
@@ -495,7 +499,7 @@ In one of your monorepos:
 | Bots write in Portuguese on GitHub | yes | | |
 | CTO Sonnet vs Opus | — | | |
 | Sub-issue linking via API | works | | |
-| `orca worktree create` in any registered repo | yes | | |
+| `orca-ide worktree create` in any registered repo | yes | | |
 | Stop-worker command | `worker-stop --id` | | |
 | `worker-list` JSON fields | id, status, times | | |
 | Free RAM at peak (3 devs + QA) | — | | |

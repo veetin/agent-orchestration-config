@@ -29,8 +29,8 @@
 
 set -uo pipefail
 
-LIST_CMD="${ORCA_LIST_CMD:-orca orchestration worker-list --json}"
-STOP_CMD="${ORCA_STOP_CMD:-orca orchestration worker-stop --id {id} --json}"
+LIST_CMD="${ORCA_LIST_CMD:-orca-ide orchestration worker-list --json}"
+STOP_CMD="${ORCA_STOP_CMD:-orca-ide orchestration worker-stop --id {id} --json}"
 IDLE_MIN="${ORCA_IDLE_MIN:-20}"
 MAX_HOURS="${ORCA_MAX_HOURS:-3}"
 MIN_FREE_MB="${ORCA_MIN_FREE_MB:-2048}"
