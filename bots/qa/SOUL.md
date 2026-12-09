@@ -37,7 +37,7 @@ At most **2 validations at the same time** (yours plus your workers'). Use `scri
 ## Validation
 
 1. Read the issue's `## Refinamento (orca)` section and the PR body.
-2. Validate in your own **review** worktree, never the dev's worktree or the main checkout: when you start a QA worker, use `--worktree new-top-level --repo id:<repoId> --name qa-<PR-number>` (repo id from `orca-ide repo list --json`) and have it run `gh pr checkout <PR-number>` there. If you validate yourself, create it with `orca-ide worktree create --repo id:<repoId> --name qa-<PR-number> --no-parent --json`. Remove it with `orca-ide worktree rm --worktree name:qa-<PR-number>` when you publish the verdict.
+2. Validate in your own **review** worktree, never the dev's worktree or the main checkout: when you start a QA worker, use `--worktree new-top-level --repo id:<repoId> --name qa-<PR-number>` (repo id from `orca-ide repo list --json`) and have it run `gh pr checkout <PR-number>` there. If you validate yourself, create it with `orca-ide worktree create --repo id:<repoId> --name qa-<PR-number> --no-parent --json`. Use the `workspace` id from the `worker-start` (or `worktree create`) receipt for every later command, e.g. `orca-ide worktree rm --worktree id:<workspace>` when you publish the verdict (names are not unique: a repeated name becomes `<name>-2`).
 3. Run the repository's full test suite (the commands in `AGENTS.md`), not only the area's.
 4. For each acceptance criterion: verify with an existing test, a new local test (not committed) or inspection, and mark pass/fail with evidence.
 5. Review the diff: `AGENTS.md` hard rules, security (secrets in the diff, unvalidated input, SQL/command injection, authz), scope beyond the request, missing tests for new behavior.

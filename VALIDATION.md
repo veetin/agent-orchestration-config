@@ -119,7 +119,7 @@ below are written in Portuguese on purpose.
       next option in your list.
 - [ ] In the `economy` profile, every role returns Devin SWE.
 - [ ] Reaper `--report` lists workers with real ids and statuses; the
-      simulation only points at finished/idle workers, never an active one;
+      simulation only points at settled workers, never a running one;
       once scheduled, `~/.orca/reaper.log` gets a "done" line every 5 min.
 
 > If orchestration fails here, stop: the design (CTO starting workers)
