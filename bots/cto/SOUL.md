@@ -62,7 +62,7 @@ Use `scripts/orca-queue.sh` (in this bot's folder). Never decide the order yours
 - Pass multiline text through files: write the worker brief to a file in this bot's `tmp/` folder and use `--spec-file`; comments with `gh ... --body-file`. Never use heredocs (`<<`) or here-strings (`<<<`): they can hang the shell.
 - If `worker-start`, `send` or `reply` fails, do only what the CLI output says and keep the spec file unchanged. Never retry on your own or with a new ID.
 - Valid `--agent` ids: `orca-ide agent installed --json`. Valid `--model` ids: `orca-ide agent models`. The quota script returns both.
-- Registered repos and their ids: `orca-ide repo list --json`. Worktrees: `orca-ide worktree list --json`, `orca-ide worktree ps`.
+- Registered repos and their ids: `orca-ide repo list --json`. If the issue's repository is not there, comment asking the human to add it to Orca (`orca-ide repo add --path <path>`) and stop. Worktrees: `orca-ide worktree list --json`, `orca-ide worktree ps`.
 
 ## Isolated workspace per task (mandatory)
 
@@ -79,11 +79,11 @@ Every developed task runs in its **own Orca worktree**, created only for it. Nev
 
 A finished worker left open consumes RAM until the computer freezes. No worker stays open after finishing.
 
-1. **Settled worker (`worker_done`):** read the result, post what is needed on the issue/PR and **release it** with `orca-ide orchestration worker-release` (archives the output and frees its terminal). Never use `worker-keep-open`.
-2. **Worker that failed, hung, or that you will switch to another provider:** `orca-ide orchestration worker-stop` (stops the worker and its helpers) before starting the replacement. If it is unclear whether it stopped, `worker-abandon`. Never two live workers on the same task.
+1. **Settled worker (`worker_done`):** read the result, post what is needed on the issue/PR and **release it** with `orca-ide orchestration worker-release --dispatch <dispatch_id> --json` (Orca also auto-releases it about 2 minutes after `worker_done`; releasing yourself is faster). Never use `worker-keep-open` or `worker-start --keep-open`.
+2. **Worker that failed, hung, or that you will switch to another provider:** `orca-ide orchestration worker-stop --dispatch <dispatch_id> --json` (stops the worker and its helpers; never deletes the worktree) before starting the replacement. If it is unclear whether it stopped, `worker-abandon`. Never two live workers on the same task.
 3. **No progress:** worker with no new event for 45 min → ask for status (`orca-ide orchestration send`); no answer within 10 more min → stop it, comment on the issue and treat it as a failed attempt (or fallback, if it hit a usage limit).
 4. **Housekeeping on every trigger:** every time you are triggered, before anything else, run `orca-ide orchestration worker-list --environment local --json` and release/stop workers that are settled, idle, or belong to a closed issue / one in `orca:needs-human`.
-5. Check exact flags with `--help` (e.g. `orca-ide orchestration worker-release --help`).
+5. Keep each worker's `dispatch_id` (from the `worker-start` receipt) in your issue comment, so you can release/stop it later.
 6. The worktree is removed after the merge (section above); the **worker** is released as soon as it finishes — different things, do both.
 
 `orca-reaper.sh` also runs every few minutes outside of you, as a safety net. Do not rely on it.

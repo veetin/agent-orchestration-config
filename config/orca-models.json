@@ -1,50 +1,144 @@
 {
-  "_readme": "WORKER models per role. Edit freely. Copy to ~/.orca/orca-models.json (one file, used by all 3 bots; install.sh does it). Each role has a list in order of preference; the script skips options whose provider is over the limit. provider: claude|codex|agy|devin (which subscription it consumes). agent/model: the names Orca uses in worker-start (check in VALIDATION phase 1). daily_cap: true = counts toward the daily limit of paid Devin uses; false = no cap (e.g. the SWE model). BOTS (refiner, cto, qa) have a fixed agent chosen on the Orca screen, not here. See MODELS-AND-FALLBACK.md.",
-
+  "_readme": "WORKER models per role. Edit freely. Copy to ~/.orca/orca-models.json (one file, used by all 3 bots; install.sh does it). Each role has a list in order of preference; the script skips options whose provider is over the limit. provider: claude|codex|agy|devin (which subscription it consumes). agent: an id from `orca-ide agent installed --json` (on this machine: claude, codex, devin); model: an id from `orca-ide agent models`. Add an agy/gemini entry only once that agent shows up in `agent installed`. daily_cap: true = counts toward the daily limit of paid Devin uses; false = no cap (e.g. the SWE model). BOTS (refiner, cto, qa) have a fixed agent chosen on the Orca screen, not here. See MODELS-AND-FALLBACK.md.",
   "active_profile": "default",
-
   "limits": {
     "skip_above_pct": 95,
     "warn_above_pct": 90,
     "devin_paid_uses_per_day": 3
   },
-
   "profiles": {
     "default": {
       "dev-front": [
-        { "provider": "agy",   "agent": "gemini", "model": "default" },
-        { "provider": "devin", "agent": "devin",  "model": "gemini", "daily_cap": true },
-        { "provider": "devin", "agent": "devin",  "model": "swe-2",    "daily_cap": false }
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "gemini",
+          "daily_cap": true
+        },
+        {
+          "provider": "claude",
+          "agent": "claude",
+          "model": "claude-sonnet-5.5"
+        },
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
       ],
       "dev-back": [
-        { "provider": "claude", "agent": "claude", "model": "claude-sonnet-5.5" },
-        { "provider": "agy",    "agent": "agy",    "model": "claude-sonnet-5.5" },
-        { "provider": "devin",  "agent": "devin",  "model": "sonnet", "daily_cap": true },
-        { "provider": "devin",  "agent": "devin",  "model": "swe-2",    "daily_cap": false }
+        {
+          "provider": "claude",
+          "agent": "claude",
+          "model": "claude-sonnet-5.5"
+        },
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "sonnet",
+          "daily_cap": true
+        },
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
       ],
       "dev-back-2": [
-        { "provider": "devin",  "agent": "devin",  "model": "sonnet", "daily_cap": true },
-        { "provider": "claude", "agent": "claude", "model": "claude-sonnet-5.5" },
-        { "provider": "devin",  "agent": "devin",  "model": "swe-2",    "daily_cap": false }
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "sonnet",
+          "daily_cap": true
+        },
+        {
+          "provider": "claude",
+          "agent": "claude",
+          "model": "claude-sonnet-5.5"
+        },
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
       ],
       "senior": [
-        { "provider": "claude", "agent": "claude", "model": "claude-opus-5.5" },
-        { "provider": "agy",    "agent": "agy",    "model": "claude-opus-5.5" },
-        { "provider": "devin",  "agent": "devin",  "model": "opus", "daily_cap": true }
+        {
+          "provider": "claude",
+          "agent": "claude",
+          "model": "claude-opus-5.5"
+        },
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "opus",
+          "daily_cap": true
+        }
       ],
       "qa": [
-        { "provider": "codex", "agent": "codex", "model": "default" },
-        { "provider": "devin", "agent": "devin", "model": "codex", "daily_cap": true },
-        { "provider": "devin", "agent": "devin", "model": "swe-2",   "daily_cap": false }
+        {
+          "provider": "codex",
+          "agent": "codex",
+          "model": "default"
+        },
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "codex",
+          "daily_cap": true
+        },
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
       ]
     },
-
     "economy": {
-      "dev-front":  [ { "provider": "devin", "agent": "devin", "model": "swe-2", "daily_cap": false } ],
-      "dev-back":   [ { "provider": "devin", "agent": "devin", "model": "swe-2", "daily_cap": false } ],
-      "dev-back-2": [ { "provider": "devin", "agent": "devin", "model": "swe-2", "daily_cap": false } ],
-      "senior":     [ { "provider": "devin", "agent": "devin", "model": "swe-2", "daily_cap": false } ],
-      "qa":         [ { "provider": "devin", "agent": "devin", "model": "swe-2", "daily_cap": false } ]
+      "dev-front": [
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
+      ],
+      "dev-back": [
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
+      ],
+      "dev-back-2": [
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
+      ],
+      "senior": [
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
+      ],
+      "qa": [
+        {
+          "provider": "devin",
+          "agent": "devin",
+          "model": "swe-2",
+          "daily_cap": false
+        }
+      ]
     }
   }
 }

@@ -51,6 +51,7 @@ below are written in Portuguese on purpose.
    orca-ide agent installed --json        # valid --agent ids
    orca-ide agent models --help           # then list the model ids for each agent you use
    orca-ide repo list --json              # repo ids (the CTO uses --repo id:<id>)
+   orca-ide repo add --path ~/workspace/<repo>   # register each repo of the flow if missing
    orca-ide skills get orchestration      # official worker guide
    ```
 4. Test a real worker in its own new worktree (replace `<repoId>` and the

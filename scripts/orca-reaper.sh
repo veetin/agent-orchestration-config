@@ -10,8 +10,9 @@
 #   orca-reaper.sh --report        only show memory and workers, decide nothing
 #
 # Rules (adjustable through environment variables):
-#   - finished status (done/completed/finished/failed/error/cancelled)
-#       → stop right away.
+#   - settled worker (reclaimable / done / failed …) → release right away
+#     (Orca auto-releases ~2 min after worker_done; this is the backstop).
+#   - released / retained / release_pending → ignored.
 #   - idle status (idle/waiting/stalled) with no activity for more than
 #     ORCA_IDLE_MIN minutes (default 20) → stop.
 #   - any worker running for more than ORCA_MAX_HOURS hours (default 3)
@@ -61,7 +62,7 @@ workers=$(jq -c --argjson now "$(date +%s)" '
              else (sub("\\.[0-9]+";"") | sub("Z$";"+00:00") | try (strptime("%Y-%m-%dT%H:%M:%S%z")|mktime) catch null) end;
   arr[] | {
     id: (.dispatchId // .dispatch_id // .id // .workerId // .worker_id // .handle),
-    status: ((.status // .state // "unknown") | ascii_downcase),
+    status: ((.terminalState // .resource.terminalState // .resource.state // .status // .state // "unknown") | ascii_downcase),
     last: ts(.lastActivityAt // .last_activity_at // .updatedAt // .updated_at),
     started: ts(.startedAt // .started_at // .createdAt // .created_at),
     label: (.spec // .title // .name // .worktree // "" | tostring | .[0:60])
@@ -83,7 +84,8 @@ while IFS= read -r w; do
   label=$(jq -r .label <<<"$w"); reason=""
 
   case "$st" in
-    done|completed|complete|finished|failed|error|errored|cancelled|canceled|exited)
+    released|retained|release_pending) continue ;;   # already handled by Orca
+    reclaimable|release_unknown|done|completed|complete|finished|failed|error|errored|cancelled|canceled|exited)
       reason="finished ($st)" ;;
     idle|waiting|stalled|paused)
       if [[ -n "$last" ]] && (( (now - last) / 60 >= IDLE_MIN )); then

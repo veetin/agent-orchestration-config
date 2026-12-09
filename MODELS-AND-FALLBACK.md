@@ -56,8 +56,10 @@ overwrites yours unless you pass `--force-models`).
   `codex`, `agy`, `devin`). The limit is checked per provider. The same model
   can appear through different providers (e.g. Sonnet through Claude, agy
   and Devin).
-- **`agent` / `model`:** the names Orca uses to start the worker (check in
-  phase 1 of `VALIDATION.md`).
+- **`agent` / `model`:** `agent` is an id from `orca-ide agent installed --json`
+  (here: `claude`, `codex`, `devin`); `model` is an id from
+  `orca-ide agent models`. Add an agy/Gemini CLI entry only after that agent
+  is installed and listed.
 - **`daily_cap`:** `true` = paid Devin option, counts toward the daily
   limit; `false` = no cap (e.g. Devin `swe-2`). Use exact model names for
   uncapped options: Devin's short name `swe` resolves to the newest SWE
