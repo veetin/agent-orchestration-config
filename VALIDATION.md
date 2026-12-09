@@ -197,6 +197,10 @@ below are written in Portuguese on purpose.
    covers. The test repository must be in the list; if not, add it to the
    connector (or use a repo that is already there as the test repo).
 
+> Orca bots only react to mentions in **comments**, not in the issue body.
+> After creating an issue, comment the refiner mention (or install the
+> Action from phase 10, which comments it for you).
+
 **Test R1 — vague task (question path):**
 Create from the template: "Adicionar filtro por data na tabela de pagamentos
 do console".
@@ -496,7 +500,7 @@ In one of your monorepos:
 
 | Item | Expected | Actual result | Adjustment made |
 |---|---|---|---|
-| Mention format | `@orca-bots <short-name>` | confirmed (`@orca-bots killua-refiner`) | `config/bots.env` |
+| Mention format | `@orca-bots <short-name>` | confirmed (`@orca-bots killua-refiner`), **comments only** | `config/bots.env`; template no longer has a trigger field |
 | Agent/model ids | codex, claude, gemini, devin | | |
 | Bot triggers bot by comment | yes | | |
 | Worker in a repo that is not open | yes | | |

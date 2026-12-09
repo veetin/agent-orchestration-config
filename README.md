@@ -100,7 +100,7 @@ scripts/
 ## Flow
 
 ```
-issue + label orca + "@orca-bots <refiner>"
+issue + label orca + COMMENT "@orca-bots <refiner>"
   → orca:refining ⇄ orca:needs-info            (or orca:queue-refine)
   → (large) orca:awaiting-split → you approve → sub-issues + orca:epic
   → orca:awaiting-approval

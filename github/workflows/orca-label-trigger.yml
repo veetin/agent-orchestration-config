@@ -1,6 +1,7 @@
 # OPTIONAL. Two automatic triggers, using YOUR account (by default a bot only
 # accepts requests from its owner):
-#  1. `orca` label added to an issue → comments "{{REFINER}}" (or puts the
+#  1. `orca` label added to an issue (also when created from the template)
+#     → comments "{{REFINER}}" (or puts the
 #     issue straight into the refiner queue if 2 refinements are running);
 #  2. a flow sub-issue closed as completed (PR merged) → comments "{{CTO}}"
 #     on its epic, so the CTO releases the sub-issues that depended on it.
@@ -29,11 +30,12 @@ jobs:
           ISSUE: ${{ github.event.issue.number }}
           REPO: ${{ github.repository }}
         run: |
-          # Skip if the body already mentions the refiner (template) or the
-          # issue is already in the flow (has any orca:* label).
-          body=$(gh issue view "$ISSUE" -R "$REPO" --json body,labels \
-            --jq '.body + " " + ([.labels[].name] | join(" "))')
-          if grep -qE '{{REFINER}}|orca:' <<<"$body"; then
+          # Orca only reacts to mentions in COMMENTS (not in the issue body).
+          # Skip if a comment already mentions the refiner or the issue is
+          # already in the flow (has any orca:* label).
+          seen=$(gh issue view "$ISSUE" -R "$REPO" --json comments,labels \
+            --jq '([.comments[].body] | join(" ")) + " " + ([.labels[].name] | join(" "))')
+          if grep -qE '{{REFINER}}|orca:' <<<"$seen"; then
             echo "Already in the flow; nothing to do."
             exit 0
           fi

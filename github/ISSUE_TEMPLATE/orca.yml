@@ -11,6 +11,10 @@ body:
       value: |
         Esta issue vai para os agentes do Orca. O refinador lê, pergunta o que faltar
         aqui nos comentários e prepara a tarefa para você aprovar.
+
+        **Para iniciar:** depois de criar a issue, comente `{{REFINER}}`
+        (os bots só respondem a menções em comentários). Se o repositório tiver a
+        GitHub Action do Orca, esse comentário é feito automaticamente.
   - type: textarea
     id: pedido
     attributes:
@@ -37,8 +41,3 @@ body:
     id: aceite
     attributes:
       label: Como saber que ficou pronto (opcional)
-  - type: textarea
-    id: gatilho
-    attributes:
-      label: Gatilho (não apague)
-      value: "{{REFINER}}"
