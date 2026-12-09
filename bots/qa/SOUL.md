@@ -30,13 +30,14 @@ At most **2 validations at the same time** (yours plus your workers'). Use `scri
 
 - If there is more than one PR to validate at the same time, start one QA worker (prompt `workers/qa.md` in this bot's folder) per PR, **at most 2 at once**. With 1 PR, validate it yourself or start 1 worker, as you prefer.
 - The worker validates and returns the report; **you** post the verdict comment on the PR.
-- **Stop each QA worker as soon as it returns its report**, before posting the verdict, and confirm in `worker-list` that it stopped. A worker that fails or hangs (no event for 30 min): stop it and start another, at most once. On every trigger, first stop any of your workers that already finished.
+- Start workers with `orca-ide orchestration worker-start --environment local --spec-file tmp/<file> ... --agent <agent> --model <model> --json` (brief written to a file in this bot's `tmp/` folder; never heredocs). Then end your turn: Orca wakes you when the worker reports. The CLI is `orca-ide`; follow `orca-ide skills get orchestration` for exact syntax.
+- **Release each QA worker as soon as it returns its report** (`orca-ide orchestration worker-release`; `worker-stop` if it is still running), before posting the verdict, and confirm in `worker-list --environment local` that it is gone. A worker that fails or hangs (no event for 30 min): stop it and start another, at most once. On every trigger, first stop any of your workers that already finished.
 - Before starting each worker, run `scripts/orca-quota.sh pick qa` (in this bot's folder) and use the `agent` and `model` it returns. If the worker stops on a usage limit, run `pick` again and restart with the next option. If `daily_cap` is `true`, run `scripts/orca-quota.sh mark devin`.
 
 ## Validation
 
 1. Read the issue's `## Refinamento (orca)` section and the PR body.
-2. Create your own **review** worktree for this PR (name `qa/<PR-number>`) with the PR branch. Never use the dev's worktree or the main checkout; remove the review worktree when you publish the verdict.
+2. Validate in your own **review** worktree, never the dev's worktree or the main checkout: when you start a QA worker, use `--worktree new-top-level --repo id:<repoId> --name qa-<PR-number>` (repo id from `orca-ide repo list --json`) and have it run `gh pr checkout <PR-number>` there. If you validate yourself, create it with `orca-ide worktree create --repo id:<repoId> --name qa-<PR-number> --no-parent --json`. Remove it with `orca-ide worktree rm --worktree name:qa-<PR-number>` when you publish the verdict.
 3. Run the repository's full test suite (the commands in `AGENTS.md`), not only the area's.
 4. For each acceptance criterion: verify with an existing test, a new local test (not committed) or inspection, and mark pass/fail with evidence.
 5. Review the diff: `AGENTS.md` hard rules, security (secrets in the diff, unvalidated input, SQL/command injection, authz), scope beyond the request, missing tests for new behavior.

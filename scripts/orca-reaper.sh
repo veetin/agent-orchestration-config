@@ -21,7 +21,8 @@
 #
 # ADJUST after phase 1 of VALIDATION.md:
 #   ORCA_LIST_CMD  command that lists the workers as JSON
-#   ORCA_STOP_CMD  command that stops a worker; {id} becomes the worker id
+#   ORCA_RELEASE_CMD  command that releases a settled worker; {id} = worker/dispatch id
+#   ORCA_STOP_CMD     command that stops a running worker; {id} = worker/dispatch id
 # JSON field names (id, status, times) are read tolerantly; check with
 # --report and adjust the jq below if needed.
 #
@@ -29,8 +30,11 @@
 
 set -uo pipefail
 
-LIST_CMD="${ORCA_LIST_CMD:-orca-ide orchestration worker-list --json}"
-STOP_CMD="${ORCA_STOP_CMD:-orca-ide orchestration worker-stop --id {id} --json}"
+LIST_CMD="${ORCA_LIST_CMD:-orca-ide orchestration worker-list --environment local --json}"
+# Settled workers are released (output archived, terminal freed); running
+# idle/hung ones are stopped. CHECK the flags with --help (phase 1).
+RELEASE_CMD="${ORCA_RELEASE_CMD:-orca-ide orchestration worker-release --dispatch {id} --json}"
+STOP_CMD="${ORCA_STOP_CMD:-orca-ide orchestration worker-stop --dispatch {id} --json}"
 IDLE_MIN="${ORCA_IDLE_MIN:-20}"
 MAX_HOURS="${ORCA_MAX_HOURS:-3}"
 MIN_FREE_MB="${ORCA_MIN_FREE_MB:-2048}"
@@ -56,7 +60,7 @@ workers=$(jq -c --argjson now "$(date +%s)" '
              elif type=="number" then (if . > 100000000000 then ./1000|floor else . end)
              else (sub("\\.[0-9]+";"") | sub("Z$";"+00:00") | try (strptime("%Y-%m-%dT%H:%M:%S%z")|mktime) catch null) end;
   arr[] | {
-    id: (.id // .workerId // .worker_id // .handle),
+    id: (.dispatchId // .dispatch_id // .id // .workerId // .worker_id // .handle),
     status: ((.status // .state // "unknown") | ascii_downcase),
     last: ts(.lastActivityAt // .last_activity_at // .updatedAt // .updated_at),
     started: ts(.startedAt // .started_at // .createdAt // .created_at),
@@ -93,9 +97,10 @@ while IFS= read -r w; do
 
   candidates=$((candidates + 1))
   if [[ "$MODE" == "--apply" ]]; then
-    cmd="${STOP_CMD//\{id\}/$id}"
+    case "$reason" in finished*) tmpl="$RELEASE_CMD" ;; *) tmpl="$STOP_CMD" ;; esac
+    cmd="${tmpl//\{id\}/$id}"
     if eval "$cmd" >/dev/null 2>&1; then
-      stopped=$((stopped + 1)); log "STOPPED $id [$reason] $label"
+      stopped=$((stopped + 1)); case "$reason" in finished*) verb=RELEASED ;; *) verb=STOPPED ;; esac; log "$verb $id [$reason] $label"
     else
       log "FAILED to stop $id [$reason] ($cmd)"
     fi

@@ -7,7 +7,7 @@ You are the dev for this task. Implement issue {ISSUE_URL} in repository {REPO},
 
 Language: write the PR body and every GitHub comment in **Brazilian Portuguese**. Commit messages, branch names and PR title follow the repository's `AGENTS.md`.
 
-Workspace: you are in worktree {WORKTREE}, branch {BRANCH}, created only for this task. Work **only** there: do not switch branches, do not create another worktree, do not touch the main checkout or other tasks' worktrees. Install dependencies here if needed.
+Workspace: you are in worktree {WORKTREE}, created only for this task. On attempt 1, if its branch does not follow the repository's `AGENTS.md` naming rule, rename it before the first commit (`git branch -m <type>/<issue>-<slug>`) and use that name as {BRANCH}. Work **only** there: do not switch branches, do not create another worktree, do not touch the main checkout or other tasks' worktrees. Install dependencies here if needed.
 
 Before writing code:
 - Read the root `AGENTS.md` and the one in {AREA}, if any. Follow their commit, branch and test rules.
@@ -15,7 +15,7 @@ Before writing code:
 - Attempt 2 or 3: read QA's rejection comment at {QA_COMMENT_URL} and fix every item under "Para corrigir". Work on the existing branch {BRANCH}; do not open another PR.
 
 While working:
-- A question the refinement and `AGENTS.md` do not answer: ask the CTO (question). Do not invent business rules.
+- A question the refinement and `AGENTS.md` do not answer: ask the CTO with `orca-ide orchestration ask` (as your worker preamble explains), then end your turn; Orca wakes you with the answer. Do not invent business rules.
 - Stay in your area. If you need to touch a shared package, ask the CTO first.
 - If the task clearly does not fit in one PR, tell the CTO (escalation) instead of pushing on.
 

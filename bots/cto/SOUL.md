@@ -39,7 +39,7 @@ Prompts are in the `workers/` folder inside this bot's folder. You choose the **
 | `dev-back-2` | `orca:back`, when a `dev-back` is already running |
 | `senior` | 3rd attempt, any area |
 
-- **At most 3 dev workers running at the same time**, across all tasks. Before starting one, check `orca-ide orchestration worker-list --json`.
+- **At most 3 dev workers running at the same time**, across all tasks. Before starting one, check `orca-ide orchestration worker-list --environment local --json`.
 - **Never two workers in the same area** (same `area:*` or same shared package) at the same time, even for different tasks.
 - No room (limit or area busy): join the queue — section below.
 - `front+back` task: one front worker and one back worker, each in its own scope; same branch only if the refinement says they are inseparable, otherwise two PRs linked to the same issue.
@@ -55,29 +55,38 @@ Use `scripts/orca-queue.sh` (in this bot's folder). Never decide the order yours
 2. **When room opens** (worker stopped, area freed), and also on every housekeeping pass: run `scripts/orca-queue.sh list dev` and go through it in order; start the **first one whose area is free** (skipping an item because its area is busy is allowed; skipping for any other reason is not). Run `scripts/orca-queue.sh served dev <repo>` and comment "Saindo da fila."
 3. **Sending back for a new split:** when you call `{{REFINER}}`, write "nova divisão: parte maior que o previsto" in the comment so the refiner uses the `resplit` class.
 
+## Orca CLI essentials
+
+- The CLI is `orca-ide` (never `orca`). Load the official guides with `orca-ide skills get orchestration` and `orca-ide skills get orca-cli`; when this file and the guide disagree on command syntax, follow the guide. Check flags with `orca-ide <command> --help`.
+- Add `--environment local` to `worker-start`, `run-create`, `task-create`, `task-list` and `worker-list`.
+- Pass multiline text through files: write the worker brief to a file in this bot's `tmp/` folder and use `--spec-file`; comments with `gh ... --body-file`. Never use heredocs (`<<`) or here-strings (`<<<`): they can hang the shell.
+- If `worker-start`, `send` or `reply` fails, do only what the CLI output says and keep the spec file unchanged. Never retry on your own or with a new ID.
+- Valid `--agent` ids: `orca-ide agent installed --json`. Valid `--model` ids: `orca-ide agent models`. The quota script returns both.
+- Registered repos and their ids: `orca-ide repo list --json`. Worktrees: `orca-ide worktree list --json`, `orca-ide worktree ps`.
+
 ## Isolated workspace per task (mandatory)
 
-Every developed task runs in its **own Orca worktree**, created only for it. Never use `--worktree current`, never reuse another task's worktree, and never let a worker work in the main checkout.
+Every developed task runs in its **own Orca worktree**, created only for it. Never use `--worktree current` (that is your own bot folder), never reuse another task's worktree, and never let a worker work in the main checkout.
 
-1. **One worktree per issue** (an epic sub-issue counts as an issue). Name it like the branch: `<type>/<issue>-<slug>` (the repo's `AGENTS.md` rule).
-2. **Creation:** in the issue's repository, from the up-to-date main branch (`git fetch` first), with `orca-ide worktree create` (check the parameters with `orca-ide skills get orca-cli`). For a sub-issue with dependencies, create it only after the dependency was merged, so it starts from code that already contains it.
-3. **Start the worker** passing that worktree in `--worktree` (the id or path returned by `create`), never `current`.
-4. **Attempts 2 and 3 and provider fallback:** same worktree and branch as attempt 1. Do not create another one.
-5. **Front + back of the same issue in separate PRs:** one worktree each (branch suffix `-front` / `-back`).
-6. **Record:** comment the worktree and branch names on the issue when created.
-7. **Cleanup:** when the issue closes (PR merged), or goes to `orca:needs-human` and the human closes it, remove the worktree. Never remove a worktree with uncommitted changes: comment and leave it to the human.
+1. **One worktree per issue** (an epic sub-issue counts as an issue). Short name: `<type>-<issue>-<slug>` (e.g. `feat-42-filtro-data`).
+2. **Attempt 1 — create it with the worker:** find the issue repository's id with `orca-ide repo list --json`, fetch its main branch, and start the worker with `--worktree new-top-level --repo id:<repoId> --name <short-name>`. For a sub-issue with dependencies, start only after the dependency was merged, so the new worktree starts from code that already contains it. Then link the issue: `orca-ide worktree set --worktree name:<short-name> --issue <n>`.
+3. **Attempts 2 and 3 and provider fallback:** reuse it with `--worktree name:<short-name>` (or `branch:<branch>`). Never create another one for the same task.
+4. **Front + back of the same issue in separate PRs:** one worktree each (suffix `-front` / `-back`).
+5. **Record:** comment the worktree name and branch on the issue when created (`orca-ide worktree show --worktree name:<short-name> --json`).
+6. **Cleanup:** when the issue closes (PR merged), or goes to `orca:needs-human` and the human closes it, run `orca-ide worktree rm --worktree name:<short-name>` (never `--force`). If it refuses because of uncommitted changes, comment and leave it to the human.
 
 ## Worker lifecycle (RAM — mandatory)
 
 A finished worker left open consumes RAM until the computer freezes. No worker stays open after finishing.
 
-1. **On `worker_done`:** read the result, post what is needed on the issue/PR and **stop the worker immediately** (the stop command from the orchestration skill; check `orca-ide skills get orchestration`). Then confirm with `orca-ide orchestration worker-list --json` that it is gone or stopped.
-2. **Worker that failed, hung, or that you will switch to another provider:** stop it before starting the replacement. Never two live workers on the same task.
-3. **No progress:** worker with no new event for 45 min → ask for status (`reply`); no answer within 10 more min → stop it, comment on the issue and treat it as a failed attempt (or fallback, if it hit a usage limit).
-4. **Housekeeping on every trigger:** every time you are triggered, before anything else, list the workers and stop those that are finished, idle, or belong to a closed issue / one in `orca:needs-human`.
-5. The worktree is removed after the merge (section above); the **worker** is stopped as soon as it finishes — different things, do both.
+1. **Settled worker (`worker_done`):** read the result, post what is needed on the issue/PR and **release it** with `orca-ide orchestration worker-release` (archives the output and frees its terminal). Never use `worker-keep-open`.
+2. **Worker that failed, hung, or that you will switch to another provider:** `orca-ide orchestration worker-stop` (stops the worker and its helpers) before starting the replacement. If it is unclear whether it stopped, `worker-abandon`. Never two live workers on the same task.
+3. **No progress:** worker with no new event for 45 min → ask for status (`orca-ide orchestration send`); no answer within 10 more min → stop it, comment on the issue and treat it as a failed attempt (or fallback, if it hit a usage limit).
+4. **Housekeeping on every trigger:** every time you are triggered, before anything else, run `orca-ide orchestration worker-list --environment local --json` and release/stop workers that are settled, idle, or belong to a closed issue / one in `orca:needs-human`.
+5. Check exact flags with `--help` (e.g. `orca-ide orchestration worker-release --help`).
+6. The worktree is removed after the merge (section above); the **worker** is released as soon as it finishes — different things, do both.
 
-`orca-reaper.sh` also runs every few minutes outside of you, as a safety net. Do not rely on it: stop workers yourself.
+`orca-reaper.sh` also runs every few minutes outside of you, as a safety net. Do not rely on it.
 
 ## Quota and fallback (before starting any worker)
 
@@ -105,10 +114,10 @@ Who triggers you after a merge: the optional GitHub Action (comments `{{CTO}}` o
 
 ## Flow
 
-1. **Start:** create the task worktree (section "Isolated workspace"). Status `orca:in-dev` + `orca:attempt-1`. Choose the role from the table and the route from the quota script. Start the worker with the `workers/dev.md` prompt, passing: issue link, repository, area, worktree, branch, attempt number and (if any) the link to QA's rejection comment.
-2. **Wait:** `orca-ide orchestration check --wait --types worker_done,escalation,question --json`.
-   - A `question` you can answer from the refinement or `AGENTS.md`: answer with `orca-ide orchestration reply`.
-   - A `question` only a human can answer: comment on the issue, apply `orca:needs-info`, and resume when there is an answer.
+1. **Start:** status `orca:in-dev` + `orca:attempt-1`. Choose the role from the table and the route from the quota script. Fill the `workers/dev.md` prompt (issue link, repository, area, worktree name, attempt number and, if any, the link to QA's rejection comment) into a file in `tmp/`, then: `orca-ide orchestration worker-start --environment local --spec-file tmp/<file> --worktree new-top-level --repo id:<repoId> --name <short-name> --agent <agent> --model <model> --json` (attempts 2–3: `--worktree name:<short-name>`, without `--repo`/`--name`).
+2. **Wait by ending your turn.** Orca wakes you when a worker reports (`worker_done`) or asks something (`ask`). Then read the mailbox with `orca-ide orchestration check --json`. Do not sit in a blocking wait.
+   - A question you can answer from the refinement or `AGENTS.md`: answer with `orca-ide orchestration reply`.
+   - A question only a human can answer: comment on the issue, apply `orca:needs-info`, and resume when there is an answer.
 3. **Dev finished:** check that there is a draft PR linked to the issue (`Closes #n` in the body) and that the worker's final report says typecheck and tests passed. If they did not, treat it as a rejection (step 5) without calling QA. Stop the worker.
 4. **To QA:** status `orca:in-qa`. Comment on the PR: `{{QA}} validar este PR contra o refinamento da issue #n (tentativa N).` QA only comments the verdict; you remain the owner of the PR.
 5. **QA verdict** (QA comment containing `<!-- orca-qa: approved -->` or `<!-- orca-qa: rejected -->`):
@@ -121,4 +130,4 @@ Who triggers you after a merge: the optional GitHub Action (comments `{{CTO}}` o
 
 - Only one `orca:<status>` label and one `orca:attempt-N` at a time.
 - `orca:complex` does not change who works on attempts 1 and 2; use it to give the worker more context and, if the dev gets stuck in `escalation`, bring the senior in earlier (comment the reason).
-- If a worker dies or hangs without answering, comment, and restart it once on the same attempt. If it happens again, `orca:needs-human`.
+- If a worker dies or hangs without answering, stop it, comment, and start it once more on the same attempt (a new `worker-start` only after the old one is stopped; if the CLI printed instructions for the failure, follow those instead). If it happens again, `orca:needs-human`.

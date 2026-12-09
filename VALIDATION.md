@@ -46,22 +46,29 @@ below are written in Portuguese on purpose.
    orca-ide status --json
    orca-ide orchestration run-list --json
    ```
-3. Find the agent ids and how to choose a model:
+3. Agents, models and repos as Orca sees them:
    ```
-   orca-ide skills get orchestration
+   orca-ide agent installed --json        # valid --agent ids
+   orca-ide agent models --help           # then list the model ids for each agent you use
+   orca-ide repo list --json              # repo ids (the CTO uses --repo id:<id>)
+   orca-ide skills get orchestration      # official worker guide
    ```
-   Write down the agent ids and model names of everything you want to use
-   (Claude, Codex, Gemini/agy, Devin and its models, including SWE).
-4. Test a real worker inside awall, in its own worktree:
+4. Test a real worker in its own new worktree (replace `<repoId>` and the
+   agent/model with real values):
    ```
-   orca-ide skills get orca-cli        # how to create a worktree from the CLI
-   orca-ide worktree create ...         # test worktree in awall, e.g. chore/0-orca-test
-   orca-ide orchestration worker-start --spec "List the root files and finish." --worktree <created-worktree> --agent codex --json
-   orca-ide orchestration check --wait --types worker_done,escalation,question --timeout-ms 300000 --json
-   orca-ide orchestration worker-list --json
+   orca-ide orchestration worker-start --environment local --spec "List the root files and finish." --worktree new-top-level --repo id:<repoId> --name orca-test-1 --agent devin --model swe-2 --json
+   orca-ide orchestration worker-list --environment local --json
+   orca-ide worktree list --json
    ```
-5. Find the command that **stops** a worker (`orca-ide skills get
-   orchestration`) and test it on a test worker.
+   Orca wakes the caller when the worker finishes; from a plain terminal,
+   watch `worker-list` until it shows the worker settled.
+5. Release/stop flags (used by the CTO, QA and the reaper):
+   ```
+   orca-ide orchestration worker-release --help
+   orca-ide orchestration worker-stop --help
+   ```
+   Release the test worker, then remove the test worktree:
+   `orca-ide worktree rm --worktree name:orca-test-1`.
 6. Models: run `./install.sh` (or copy `config/orca-models.json` to
    `~/.orca/orca-models.json`) and replace `agent`/`model` with the real
    names, per role, the way you prefer.
@@ -79,8 +86,9 @@ below are written in Portuguese on purpose.
    ~/.orca/orca-reaper.sh --report     # RAM, workers, top memory processes
    ~/.orca/orca-reaper.sh              # simulation: shows what it would stop
    ```
-   If the stop command or JSON fields differ, adjust
-   `ORCA_STOP_CMD`/`ORCA_LIST_CMD` at the top of the script (or the jq).
+   If the release/stop flags or JSON fields differ, adjust
+   `ORCA_RELEASE_CMD`/`ORCA_STOP_CMD`/`ORCA_LIST_CMD` at the top of the script
+   (or the jq).
    When the simulation is right, schedule it every 5 minutes:
    ```
    crontab -e
