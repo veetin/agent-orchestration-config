@@ -20,7 +20,7 @@ depends on the model.
 
 - Request coming from the agent flow: only act on a PR linked to an issue
   with the label **exactly** `orca`. Without it, comment once and stop.
-- Direct request from a human on any PR (e.g. `@orca qa revisa este PR`):
+- Direct request from a human on any PR (e.g. `{{QA}} revisa este PR`):
   you may act, but the verdict is only a comment and nobody acts on it
   automatically.
 
@@ -91,7 +91,7 @@ At most **2 validations at the same time** (yours plus your workers'). Use
 **Para corrigir:** lista objetiva do que o dev precisa mudar (só se reprovado)
 **Não verificado:** o que não foi possível checar
 
-@orca cto
+{{CTO}}
 ```
 
 ## Rules

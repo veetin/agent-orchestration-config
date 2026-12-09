@@ -13,10 +13,15 @@
 #     your model choices are kept; use --force-models)
 #   - scripts/orca-reaper.sh → ~/.orca/orca-reaper.sh
 #
+#   - GitHub files (issue template, Action) → rendered into dist/github/, ready
+#     to copy into each repository
+#
+# Bot names and the mention format come from config/bots.env: the
+# {{REFINER}}, {{CTO}} and {{QA}} tokens are replaced with
+# "<ORCA_MENTION_PREFIX> <short name>" (e.g. "@orca-bots killua-refiner").
+#
 # The bots must already exist in Orca (create them on screen: Bots → +). A bot
-# that does not exist is skipped with a warning. If your bots use other
-# folder names:
-#   ORCA_BOT_REFINER=my-refiner ORCA_BOT_CTO=... ORCA_BOT_QA=... ./install.sh
+# whose folder does not exist is skipped with a warning.
 
 set -euo pipefail
 
@@ -33,11 +38,24 @@ for a in "$@"; do
   esac
 done
 
+[[ -f "$SRC/config/bots.env" ]] || { echo "ERROR: config/bots.env not found"; exit 1; }
+# shellcheck disable=SC1091
+source "$SRC/config/bots.env"
+: "${ORCA_MENTION_PREFIX:?set ORCA_MENTION_PREFIX in config/bots.env}"
+: "${BOT_REFINER:?}" "${BOT_CTO:?}" "${BOT_QA:?}"
+
 declare -A NAME=(
-  [refiner]="${ORCA_BOT_REFINER:-refiner}"
-  [cto]="${ORCA_BOT_CTO:-cto}"
-  [qa]="${ORCA_BOT_QA:-qa}"
+  [refiner]="$BOT_REFINER_DIR"
+  [cto]="$BOT_CTO_DIR"
+  [qa]="$BOT_QA_DIR"
 )
+
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+render() { # render <from> <to>: replace the mention tokens
+  sed -e "s|{{REFINER}}|$ORCA_MENTION_PREFIX $BOT_REFINER|g" \
+      -e "s|{{CTO}}|$ORCA_MENTION_PREFIX $BOT_CTO|g" \
+      -e "s|{{QA}}|$ORCA_MENTION_PREFIX $BOT_QA|g" "$1" >"$2"
+}
 declare -A SCRIPTS=(
   [refiner]="orca-queue.sh"
   [cto]="orca-quota.sh orca-queue.sh"
@@ -60,6 +78,7 @@ put() { # put <from> <to> [mode]
 }
 
 echo "Orca at: $ORCA"
+echo "Mentions: $ORCA_MENTION_PREFIX $BOT_REFINER | $ORCA_MENTION_PREFIX $BOT_CTO | $ORCA_MENTION_PREFIX $BOT_QA"
 [[ -d "$ORCA" ]] || { echo "ERROR: $ORCA does not exist. Is Orca installed?"; exit 1; }
 
 missing=()
@@ -70,11 +89,12 @@ for role in refiner cto qa; do
     echo "  ! missing — create bot '${NAME[$role]}' in Orca and run again"
     missing+=("${NAME[$role]}"); continue
   fi
-  if [[ -f "$dir/SOUL.md" ]] && ! cmp -s "$SRC/bots/$role/SOUL.md" "$dir/SOUL.md"; then
+  render "$SRC/bots/$role/SOUL.md" "$TMP/SOUL-$role.md"
+  if [[ -f "$dir/SOUL.md" ]] && ! cmp -s "$TMP/SOUL-$role.md" "$dir/SOUL.md"; then
     run cp "$dir/SOUL.md" "$dir/SOUL.md.bak-$STAMP"
     echo "  backup: SOUL.md.bak-$STAMP"
   fi
-  put "$SRC/bots/$role/SOUL.md" "$dir/SOUL.md"
+  put "$TMP/SOUL-$role.md" "$dir/SOUL.md"
   for w in ${WORKERS[$role]}; do put "$SRC/workers/$w" "$dir/workers/$w"; done
   for s in ${SCRIPTS[$role]}; do put "$SRC/scripts/$s" "$dir/scripts/$s" 755; done
 done
@@ -89,6 +109,13 @@ else
   fi
   put "$SRC/config/orca-models.json" "$ORCA/orca-models.json"
 fi
+
+echo "GitHub files (copy these into each repository):"
+for f in ISSUE_TEMPLATE/orca.yml workflows/orca-label-trigger.yml; do
+  mkdir -p "$SRC/dist/github/$(dirname "$f")"
+  render "$SRC/github/$f" "$SRC/dist/github/$f"
+  echo "  → dist/github/$f"
+done
 
 echo "Reaper:"
 put "$SRC/scripts/orca-reaper.sh" "$ORCA/orca-reaper.sh" 755

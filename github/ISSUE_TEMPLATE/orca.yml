@@ -41,4 +41,4 @@ body:
     id: gatilho
     attributes:
       label: Gatilho (não apague)
-      value: "@orca refiner"
+      value: "{{REFINER}}"

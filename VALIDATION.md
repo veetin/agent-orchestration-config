@@ -132,8 +132,9 @@ below are written in Portuguese on purpose.
    ```
    ./scripts/orca-labels.sh veetin/awall-x402
    ```
-2. Template: copy `github/ISSUE_TEMPLATE/orca.yml` to awall's
-   `.github/ISSUE_TEMPLATE/orca.yml`. awall's `AGENTS.md` forbids committing
+2. Template: copy `dist/github/ISSUE_TEMPLATE/orca.yml` (rendered by
+   `install.sh` with your bot mentions; never the raw `github/` file) to
+   awall's `.github/ISSUE_TEMPLATE/orca.yml`. awall's `AGENTS.md` forbids committing
    to `master` directly: branch `chore/orca-issue-template`, PR, merge.
 3. Queue: set `OWNERS` at the top of `scripts/orca-queue.sh` (installed
    copies too, or rerun `./install.sh`).
@@ -171,9 +172,15 @@ below are written in Portuguese on purpose.
    - Who can ask → only you.
    - **Look around** → off. Memory upkeep → weekly.
 3. Connectors → **GitHub** → connect and allow awall.
-4. Check on the connector screen **how the bot must be mentioned** on
-   GitHub. If it is not `@orca refiner`, change it in: the template, the 3
-   `SOUL.md` files and the Action.
+4. Open the bot → Settings → Connectors → GitHub → **How to ask**. It shows
+   the mention, e.g. `@orca-bots killua-refiner`. Put the prefix and the short
+   name in `config/bots.env` (`ORCA_MENTION_PREFIX`, `BOT_REFINER`) and do
+   the same for the CTO and QA bots when you create them. Rerun
+   `./install.sh`: it fills the mentions into the `SOUL.md` files and renders
+   the template and the Action into `dist/github/`.
+5. On the same screen, check which **repositories** the GitHub connector
+   covers. The test repository must be in the list; if not, add it to the
+   connector (or use a repo that is already there as the test repo).
 
 **Test R1 — vague task (question path):**
 Create from the template: "Adicionar filtro por data na tabela de pagamentos
@@ -205,11 +212,11 @@ with the mention.
    off, GitHub connected).
 
 **Test C1 — approval gate:**
-On the R1 issue, before approving, comment `@orca cto`.
+On the R1 issue, before approving, comment `@orca-bots <cto>`.
 - [ ] The CTO answers that the task was not approved, and stops.
 
 **Test C2 — development:**
-Apply `orca:approved` and comment `@orca cto`.
+Apply `orca:approved` and comment `@orca-bots <cto>`.
 - [ ] A new worktree named like the task branch shows up in Orca, and the
       CTO comments its name on the issue.
 - [ ] Status `orca:in-dev` + `orca:attempt-1`, with a comment.
@@ -220,7 +227,7 @@ Apply `orca:approved` and comment `@orca cto`.
       typecheck/tests.
 - [ ] As soon as the dev finishes, the CTO **stops the worker** (gone from
       `worker-list`) before moving on.
-- [ ] The CTO switches to `orca:in-qa` and comments `@orca qa` on the PR.
+- [ ] The CTO switches to `orca:in-qa` and comments `@orca-bots <qa>` on the PR.
       (No QA bot yet: the comment stays unanswered. Expected.)
 
 **Test C3 — another repo (after labels/template in bankben):**
@@ -241,7 +248,7 @@ A simple issue in worker-bankben, with awall open in Orca.
 
 **Test Q1 — bot triggers bot:**
 On the C2 PR, ask the CTO to resend to QA (or delete and redo the CTO's
-`@orca qa` comment).
+`@orca-bots <qa>` comment).
 - [ ] QA is triggered by the CTO's comment.
       **If not:** bots do not trigger bots. Plan B: in the CTO `SOUL.md`,
       replace flow step 4 with "start a QA worker with `workers/qa.md`" and
@@ -250,13 +257,13 @@ On the C2 PR, ask the CTO to resend to QA (or delete and redo the CTO's
 
 **Test Q2 — verdict:**
 - [ ] QA comment in the format with `<!-- orca-qa: ... -->`, tests run,
-      criterion by criterion, in Portuguese, and `@orca cto` at the end.
+      criterion by criterion, in Portuguese, and `@orca-bots <cto>` at the end.
 - [ ] QA did **not** touch labels or the draft state.
 - [ ] If approved: the CTO takes the PR out of draft, requests your review,
       status `orca:ready-to-merge`, comments on the issue.
 
 **Test Q3 — manual request:**
-On any PR of yours (outside the flow), comment `@orca qa revisa este PR`.
+On any PR of yours (outside the flow), comment `@orca-bots <qa> revisa este PR`.
 - [ ] It reviews and only comments.
 
 ---
@@ -265,7 +272,7 @@ On any PR of yours (outside the flow), comment `@orca qa revisa este PR`.
 
 To force a rejection without waiting for a real error: add to the
 refinement a criterion the dev will probably not meet on its own (e.g.
-"o filtro deve ter teste E2E"), or ask QA on the PR: "@orca qa, para testar
+"o filtro deve ter teste E2E"), or ask QA on the PR: "@orca-bots <qa>, para testar
 o fluxo, reprove esta tentativa pelo motivo X".
 
 - [ ] Rejected on 1 → `orca:attempt-2`, **same dev role, same branch, same
@@ -293,7 +300,7 @@ status, tabela no console com o filtro, export CSV e documentação".
          parts, areas, dependencies and order (no cycles).
    - [ ] Ask for a change in the plan ("junte o CSV com o endpoint") and
          check that it comments the **whole** updated plan.
-2. Approval: apply `orca:approved` and comment `@orca refiner`.
+2. Approval: apply `orca:approved` and comment `@orca-bots <refiner>`.
    - [ ] Sub-issues created, each with its own refinement, `orca`,
          `area:*`, visible "Épico: #n" / "Depende de" lines and the hidden
          `orca-epic` / `orca-depends` markers.
@@ -308,10 +315,10 @@ status, tabela no console com o filtro, export CSV e documentação".
          dependencies, within the limit of 3 and the area rule.
    - [ ] The epic **never** becomes a worker.
 4. Unblocking: merge the PR of a part that unblocks another.
-   - [ ] With the Action installed: `@orca cto` appears on the epic and the
+   - [ ] With the Action installed: `@orca-bots <cto>` appears on the epic and the
          CTO moves the dependent from `orca:blocked` to `orca:approved` and
          starts it.
-   - [ ] Without the Action: comment `@orca cto` on the epic and check the
+   - [ ] Without the Action: comment `@orca-bots <cto>` on the epic and check the
          same.
    - [ ] Epic checklist updated.
 5. Re-split: on a sub-issue, have the worker report (or simulate) that it
@@ -381,7 +388,7 @@ Delete those `export` lines from the script when done (or rerun
 
 ## Phase 8b — Queues and order (30 min)
 
-1. **Refiner limit:** apply the `orca` label (with `@orca refiner`) to 4
+1. **Refiner limit:** apply the `orca` label (with `@orca-bots <refiner>`) to 4
    issues at once: two without priority, one with `orca:priority-high`, one
    with `orca:priority-low`.
    - [ ] Only 2 stay in `orca:refining`; the others go to
@@ -446,15 +453,16 @@ In one of your monorepos:
 1. Create a fine-grained PAT of yours with "Issues: Read and write" on the
    repo.
 2. Repo secret `ORCA_TRIGGER_TOKEN`.
-3. Copy `github/workflows/orca-label-trigger.yml` to `.github/workflows/`.
+3. Copy `dist/github/workflows/orca-label-trigger.yml` (rendered) to
+   `.github/workflows/`.
 
-- [ ] On an old issue, adding the `orca` label posts `@orca refiner` with
+- [ ] On an old issue, adding the `orca` label posts `@orca-bots <refiner>` with
       your account, and the refiner starts.
 - [ ] On an issue created from the template, the Action does not comment
       again.
 - [ ] Labeling several old issues at once, from the 3rd on they go straight
       to `orca:queue-refine` without opening a refiner session.
-- [ ] Closing a sub-issue by merge comments `@orca cto` on its epic.
+- [ ] Closing a sub-issue by merge comments `@orca-bots <cto>` on its epic.
 
 ---
 
@@ -473,7 +481,7 @@ In one of your monorepos:
 
 | Item | Expected | Actual result | Adjustment made |
 |---|---|---|---|
-| Mention format | `@orca <name>` | | |
+| Mention format | `@orca-bots <short-name>` | confirmed (`@orca-bots killua-refiner`) | `config/bots.env` |
 | Agent/model ids | codex, claude, gemini, devin | | |
 | Bot triggers bot by comment | yes | | |
 | Worker in a repo that is not open | yes | | |

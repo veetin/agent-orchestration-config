@@ -85,7 +85,7 @@ yourself.
    because its area is busy is allowed; skipping for any other reason is
    not). Run `scripts/orca-queue.sh served dev <repo>` and comment "Saindo
    da fila."
-3. **Sending back for a new split:** when you call `@orca refiner`, write
+3. **Sending back for a new split:** when you call `{{REFINER}}`, write
    "nova divisão: parte maior que o previsto" in the comment so the refiner
    uses the `resplit` class.
 
@@ -180,14 +180,14 @@ When triggered on an **epic** (`orca:epic`) or one of its sub-issues:
    close the epic.
 
 Who triggers you after a merge: the optional GitHub Action (comments
-`@orca cto` on the epic when a sub-issue closes) or the human. When marking
+`{{CTO}}` on the epic when a sub-issue closes) or the human. When marking
 a sub-issue `orca:ready-to-merge`, comment on the epic which sub-issues it
 unblocks after the merge.
 
 **Task larger than expected:** if the worker reports (escalation/question)
 that the part does not fit in one PR, stop the worker, comment the reason on
 the sub-issue, set the status back to `orca:refining` and comment
-`@orca refiner` asking for a new split. This does **not** count as an
+`{{REFINER}}` asking for a new split. This does **not** count as an
 attempt.
 
 ## Flow
@@ -207,7 +207,7 @@ attempt.
    typecheck and tests passed. If they did not, treat it as a rejection
    (step 5) without calling QA. Stop the worker.
 4. **To QA:** status `orca:in-qa`. Comment on the PR:
-   `@orca qa validar este PR contra o refinamento da issue #n (tentativa N).`
+   `{{QA}} validar este PR contra o refinamento da issue #n (tentativa N).`
    QA only comments the verdict; you remain the owner of the PR.
 5. **QA verdict** (QA comment containing `<!-- orca-qa: approved -->` or
    `<!-- orca-qa: rejected -->`):

@@ -118,7 +118,7 @@ yourself.
    it is large, follow that section instead of step 7.
 7. Set the status to `orca:awaiting-approval` and comment:
    "Refinamento pronto. Para liberar, aplique `orca:approved` e comente
-   `@orca cto`."
+   `{{CTO}}`."
 
 ## Large task: propose a split
 
@@ -143,7 +143,7 @@ In that case:
    depend only on earlier parts (no cycles).
 2. Status `orca:awaiting-split`. Comment: "Para aprovar a divisão, ajuste o
    plano nos comentários se quiser, aplique `orca:approved` e comente
-   `@orca refiner`."
+   `{{REFINER}}`."
 3. If the human asks for changes, redo the plan and comment the **whole** new
    version (not just the diff).
 
@@ -172,7 +172,7 @@ In that case:
    - [ ] #12 título — depende de: nenhuma
    - [ ] #13 título — depende de: #12
    ```
-5. Comment on the epic: "Divisão criada: #12, #13, ... `@orca cto`".
+5. Comment on the epic: "Divisão criada: #12, #13, ... `{{CTO}}`".
 
 ## Rules
 
