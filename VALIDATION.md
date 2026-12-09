@@ -350,7 +350,7 @@ way.
          `daily_cap: true`, the CTO runs `mark devin`.
 3. With the Devin cap at zero (`export ORCA_DEVIN_DAILY_MAX=0`):
    - [ ] Options with `daily_cap: true` are skipped; if the role's list ends
-         with an uncapped one (e.g. Devin SWE), it is used; otherwise the
+         with an uncapped one (e.g. Devin `swe-2`), it is used; otherwise the
          issue goes to `orca:queued` with the reason.
 4. Profile switch: `orca-quota.sh profile economy` with tasks in the queue.
    - [ ] The next workers all start with the economy profile model, without

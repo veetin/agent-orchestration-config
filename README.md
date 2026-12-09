@@ -88,7 +88,7 @@ scripts/
   (initial suggestion: refiner and QA on Codex, CTO on Sonnet 5.5 with high
   effort). Workers: `~/.orca/orca-models.json` defines, per role, a list of
   options in order of preference, grouped in profiles (`default`, `economy`
-  = everything on Devin SWE). Switch profile: `orca-quota.sh profile <name>`.
+  = everything on Devin `swe-2`). Switch profile: `orca-quota.sh profile <name>`.
 - **Quota fallback only for workers** (bots have a fixed agent): before each
   worker the CTO runs `orca-quota.sh pick <role>`; options whose provider is
   at 95%+ are skipped; `daily_cap` options respect the daily limit of paid

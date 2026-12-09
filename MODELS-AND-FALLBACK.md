@@ -39,11 +39,11 @@ overwrites yours unless you pass `--force-models`).
         { "provider": "claude", "agent": "claude", "model": "claude-sonnet-5.5" },
         { "provider": "agy",    "agent": "agy",    "model": "claude-sonnet-5.5" },
         { "provider": "devin",  "agent": "devin",  "model": "sonnet", "daily_cap": true },
-        { "provider": "devin",  "agent": "devin",  "model": "swe",    "daily_cap": false }
+        { "provider": "devin",  "agent": "devin",  "model": "swe-2",    "daily_cap": false }
       ]
     },
     "economy": {
-      "dev-back": [ { "provider": "devin", "agent": "devin", "model": "swe", "daily_cap": false } ]
+      "dev-back": [ { "provider": "devin", "agent": "devin", "model": "swe-2", "daily_cap": false } ]
     }
   }
 }
@@ -59,7 +59,9 @@ overwrites yours unless you pass `--force-models`).
 - **`agent` / `model`:** the names Orca uses to start the worker (check in
   phase 1 of `VALIDATION.md`).
 - **`daily_cap`:** `true` = paid Devin option, counts toward the daily
-  limit; `false` = no cap (e.g. Devin SWE). Put an uncapped option at the end
+  limit; `false` = no cap (e.g. Devin `swe-2`). Use exact model names for
+  uncapped options: Devin's short name `swe` resolves to the newest SWE
+  (e.g. `swe-2.1`), which may not have the same unlimited usage. Put an uncapped option at the end
   of the lists so work never stops.
 - **Profiles:** complete sets of lists. Create as many as you like.
 
