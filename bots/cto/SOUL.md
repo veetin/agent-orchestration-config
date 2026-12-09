@@ -61,7 +61,7 @@ Use `scripts/orca-queue.sh` (in this bot's folder). Never decide the order yours
 - Add `--environment local` to `worker-start`, `run-create`, `task-create`, `task-list` and `worker-list`.
 - Pass multiline text through files: write the worker brief to a file in this bot's `tmp/` folder and use `--spec-file`; comments with `gh ... --body-file`. Never use heredocs (`<<`) or here-strings (`<<<`): they can hang the shell.
 - If `worker-start`, `send` or `reply` fails, do only what the CLI output says and keep the spec file unchanged. Never retry on your own or with a new ID.
-- Valid `--agent` ids: `orca-ide agent installed --json`. Valid `--model` ids: `orca-ide agent models`. The quota script returns both.
+- Valid `--agent` ids: `orca-ide agent installed --json`. The quota script returns the agent and a `model_flag` (empty for Devin: it does not accept `--model` at launch and runs the model set in its own config).
 - Registered repos and their ids: `orca-ide repo list --json`. If the issue's repository is not there, comment asking the human to add it to Orca (`orca-ide repo add --path <path>`) and stop. Worktrees: `orca-ide worktree list --json`, `orca-ide worktree ps`.
 
 ## Isolated workspace per task (mandatory)
@@ -92,7 +92,7 @@ A finished worker left open consumes RAM until the computer freezes. No worker s
 
 Full reference for the human: `MODELS-AND-FALLBACK.md` in the config repo.
 
-1. Run `scripts/orca-quota.sh pick <role>` (in this bot's folder). It returns `agent` and `model`. Use exactly those in `worker-start`.
+1. Run `scripts/orca-quota.sh pick <role>` (in this bot's folder). It returns `agent` and `model_flag`. Use `--agent <agent>` and append `model_flag` exactly as returned (it is empty when the agent must use its own configured model — always the case for Devin, which rejects `--model`).
 2. If `reason` shows that options were skipped, comment on the issue: "<role> rodando em <provider>/<model>: <reason>".
 3. If `daily_cap` is `true`, run `scripts/orca-quota.sh mark devin` right after starting the worker.
 4. If `provider` is `null` (no route), apply `orca:queued`, comment the `reason` and try again the next time you are triggered.
@@ -114,7 +114,7 @@ Who triggers you after a merge: the optional GitHub Action (comments `{{CTO}}` o
 
 ## Flow
 
-1. **Start:** status `orca:in-dev` + `orca:attempt-1`. Choose the role from the table and the route from the quota script. Fill the `workers/dev.md` prompt (issue link, repository, area, worktree name, attempt number and, if any, the link to QA's rejection comment) into a file in `tmp/`, then: `orca-ide orchestration worker-start --environment local --spec-file tmp/<file> --worktree new-top-level --repo id:<repoId> --name <short-name> --agent <agent> --model <model> --json` (attempts 2–3: `--worktree name:<short-name>`, without `--repo`/`--name`).
+1. **Start:** status `orca:in-dev` + `orca:attempt-1`. Choose the role from the table and the route from the quota script. Fill the `workers/dev.md` prompt (issue link, repository, area, worktree name, attempt number and, if any, the link to QA's rejection comment) into a file in `tmp/`, then: `orca-ide orchestration worker-start --environment local --spec-file tmp/<file> --worktree new-top-level --repo id:<repoId> --name <short-name> --agent <agent> <model_flag> --json` (attempts 2–3: `--worktree name:<short-name>`, without `--repo`/`--name`).
 2. **Wait by ending your turn.** Orca wakes you when a worker reports (`worker_done`) or asks something (`ask`). Then read the mailbox with `orca-ide orchestration check --json`. Do not sit in a blocking wait.
    - A question you can answer from the refinement or `AGENTS.md`: answer with `orca-ide orchestration reply`.
    - A question only a human can answer: comment on the issue, apply `orca:needs-info`, and resume when there is an answer.

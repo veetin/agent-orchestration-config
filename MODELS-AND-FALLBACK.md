@@ -38,12 +38,11 @@ overwrites yours unless you pass `--force-models`).
       "dev-back": [
         { "provider": "claude", "agent": "claude", "model": "claude-sonnet-5.5" },
         { "provider": "agy",    "agent": "agy",    "model": "claude-sonnet-5.5" },
-        { "provider": "devin",  "agent": "devin",  "model": "sonnet", "daily_cap": true },
-        { "provider": "devin",  "agent": "devin",  "model": "swe-2",    "daily_cap": false }
+        { "provider": "devin",  "agent": "devin",  "model": "config",    "daily_cap": false }
       ]
     },
     "economy": {
-      "dev-back": [ { "provider": "devin", "agent": "devin", "model": "swe-2", "daily_cap": false } ]
+      "dev-back": [ { "provider": "devin", "agent": "devin", "model": "config", "daily_cap": false } ]
     }
   }
 }
@@ -56,6 +55,10 @@ overwrites yours unless you pass `--force-models`).
   `codex`, `agy`, `devin`). The limit is checked per provider. The same model
   can appear through different providers (e.g. Sonnet through Claude, agy
   and Devin).
+- **Devin:** Orca cannot choose Devin's model at launch (`--model` is rejected).
+  Use `"model": "config"`; every Devin worker runs the model set in Devin
+  itself (open `devin`, `/model`, e.g. SWE-2). Changing it there changes all
+  Devin workers.
 - **`agent` / `model`:** `agent` is an id from `orca-ide agent installed --json`
   (here: `claude`, `codex`, `devin`); `model` is an id from
   `orca-ide agent models`. Add an agy/Gemini CLI entry only after that agent

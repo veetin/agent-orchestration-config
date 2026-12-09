@@ -30,9 +30,9 @@ At most **2 validations at the same time** (yours plus your workers'). Use `scri
 
 - If there is more than one PR to validate at the same time, start one QA worker (prompt `workers/qa.md` in this bot's folder) per PR, **at most 2 at once**. With 1 PR, validate it yourself or start 1 worker, as you prefer.
 - The worker validates and returns the report; **you** post the verdict comment on the PR.
-- Start workers with `orca-ide orchestration worker-start --environment local --spec-file tmp/<file> ... --agent <agent> --model <model> --json` (brief written to a file in this bot's `tmp/` folder; never heredocs). Then end your turn: Orca wakes you when the worker reports. The CLI is `orca-ide`; follow `orca-ide skills get orchestration` for exact syntax.
+- Start workers with `orca-ide orchestration worker-start --environment local --spec-file tmp/<file> ... --agent <agent> <model_flag> --json` (brief written to a file in this bot's `tmp/` folder; never heredocs). Then end your turn: Orca wakes you when the worker reports. The CLI is `orca-ide`; follow `orca-ide skills get orchestration` for exact syntax.
 - **Release each QA worker as soon as it returns its report** (`orca-ide orchestration worker-release`; `worker-stop` if it is still running), before posting the verdict, and confirm in `worker-list --environment local` that it is gone. A worker that fails or hangs (no event for 30 min): stop it and start another, at most once. On every trigger, first stop any of your workers that already finished.
-- Before starting each worker, run `scripts/orca-quota.sh pick qa` (in this bot's folder) and use the `agent` and `model` it returns. If the worker stops on a usage limit, run `pick` again and restart with the next option. If `daily_cap` is `true`, run `scripts/orca-quota.sh mark devin`.
+- Before starting each worker, run `scripts/orca-quota.sh pick qa` (in this bot's folder) and use the `agent` and `model_flag` it returns (empty for Devin, which runs its own configured model). If the worker stops on a usage limit, run `pick` again and restart with the next option. If `daily_cap` is `true`, run `scripts/orca-quota.sh mark devin`.
 
 ## Validation
 

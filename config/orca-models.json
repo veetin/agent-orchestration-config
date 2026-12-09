@@ -1,5 +1,5 @@
 {
-  "_readme": "WORKER models per role. Edit freely. Copy to ~/.orca/orca-models.json (one file, used by all 3 bots; install.sh does it). Each role has a list in order of preference; the script skips options whose provider is over the limit. provider: claude|codex|agy|devin (which subscription it consumes). agent: an id from `orca-ide agent installed --json` (on this machine: claude, codex, devin); model: an id from `orca-ide agent models`. Add an agy/gemini entry only once that agent shows up in `agent installed`. daily_cap: true = counts toward the daily limit of paid Devin uses; false = no cap (e.g. the SWE model). BOTS (refiner, cto, qa) have a fixed agent chosen on the Orca screen, not here. See MODELS-AND-FALLBACK.md.",
+  "_readme": "WORKER models per role. Edit freely. ~/.orca/orca-models.json is the live copy (install.sh creates it; --force-models replaces it). Each role has a list in order of preference; the script skips options whose provider is over the limit. provider: claude|codex|devin (which subscription it consumes). agent: an id from `orca-ide agent installed --json`. model: an id from `orca-ide agent models`, or \"config\" to use the agent's own configured model (required for Devin: Orca cannot pick Devin's model at launch; set it in Devin with /model, e.g. SWE-2). daily_cap: true = counts toward the daily limit of paid Devin uses; false = no cap. BOTS (refiner, cto, qa) have a fixed agent chosen on the Orca screen, not here. See MODELS-AND-FALLBACK.md.",
   "active_profile": "default",
   "limits": {
     "skip_above_pct": 95,
@@ -10,12 +10,6 @@
     "default": {
       "dev-front": [
         {
-          "provider": "devin",
-          "agent": "devin",
-          "model": "gemini",
-          "daily_cap": true
-        },
-        {
           "provider": "claude",
           "agent": "claude",
           "model": "claude-sonnet-5.5"
@@ -23,7 +17,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ],
@@ -36,13 +30,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "sonnet",
-          "daily_cap": true
-        },
-        {
-          "provider": "devin",
-          "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ],
@@ -50,19 +38,13 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "sonnet",
-          "daily_cap": true
+          "model": "config",
+          "daily_cap": false
         },
         {
           "provider": "claude",
           "agent": "claude",
           "model": "claude-sonnet-5.5"
-        },
-        {
-          "provider": "devin",
-          "agent": "devin",
-          "model": "swe-2",
-          "daily_cap": false
         }
       ],
       "senior": [
@@ -74,8 +56,8 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "opus",
-          "daily_cap": true
+          "model": "config",
+          "daily_cap": false
         }
       ],
       "qa": [
@@ -87,13 +69,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "codex",
-          "daily_cap": true
-        },
-        {
-          "provider": "devin",
-          "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ]
@@ -103,7 +79,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ],
@@ -111,7 +87,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ],
@@ -119,7 +95,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ],
@@ -127,7 +103,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ],
@@ -135,7 +111,7 @@
         {
           "provider": "devin",
           "agent": "devin",
-          "model": "swe-2",
+          "model": "config",
           "daily_cap": false
         }
       ]

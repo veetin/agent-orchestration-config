@@ -14,8 +14,11 @@
 #
 # pick output:
 #   {"role":"dev-back","profile":"default","provider":"agy","agent":"agy",
-#    "model":"claude-sonnet-5.5","daily_cap":false,
+#    "model":"claude-sonnet-5.5","model_flag":"--model claude-sonnet-5.5","daily_cap":false,
 #    "reason":"claude 96% >= 95%","warn":["claude"]}
+#
+# model "config" (or "default") → model_flag is empty: launch without --model
+# and the agent uses its own configured model (required for Devin).
 #
 # Rules:
 #   - A provider with usage >= skip_above_pct is skipped.
@@ -135,7 +138,7 @@ pick() {
     if over "$pct" "$THRESHOLD"; then reasons+=("$p ${pct}% >= ${THRESHOLD}%"); continue; fi
     jq -c --arg r "$role" --arg pf "$PROFILE" --argjson w "$wjson" \
       --arg why "$(IFS='; '; echo "${reasons[*]:-first option available}")" \
-      '{role:$r, profile:$pf, provider, agent, model, daily_cap:(.daily_cap // false), reason:$why, warn:$w}' <<<"$entry"
+      '{role:$r, profile:$pf, provider, agent, model, model_flag:(if (.model // "config") == "config" or .model == "default" then "" else "--model " + .model end), daily_cap:(.daily_cap // false), reason:$why, warn:$w}' <<<"$entry"
     return 0
   done < <(jq -c '.[]' <<<"$routes")
 

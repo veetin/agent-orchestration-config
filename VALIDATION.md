@@ -54,10 +54,12 @@ below are written in Portuguese on purpose.
    orca-ide repo add --path ~/workspace/<repo>   # register each repo of the flow if missing
    orca-ide skills get orchestration      # official worker guide
    ```
-4. Test a real worker in its own new worktree (replace `<repoId>` and the
-   agent/model with real values):
+4. Test a real worker in its own new worktree. Run it **in a terminal opened
+   inside Orca** (orchestration commands need the calling Orca terminal;
+   a plain system terminal fails with `no_active_sender_terminal`). Devin
+   rejects `--model`: it uses the model set in Devin itself (`/model`).
    ```
-   orca-ide orchestration worker-start --environment local --spec "List the root files and finish." --worktree new-top-level --repo id:<repoId> --name orca-test-1 --agent devin --model swe-2 --json
+   orca-ide orchestration worker-start --environment local --spec "List the root files and finish." --worktree new-top-level --repo id:<repoId> --name orca-test-1 --agent devin --json
    orca-ide orchestration worker-list --environment local --json
    orca-ide worktree list --json
    ```
