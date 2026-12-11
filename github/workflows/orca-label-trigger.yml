@@ -3,7 +3,11 @@
 #  1. `orca` label added to an issue (also when created from the template)
 #     → comments the refiner mention, or puts the issue straight into the
 #     refiner queue if 2 refinements are already running.
-#  2. a flow sub-issue closed as completed (PR merged) → comments the CTO
+#  2. `orca:approved` added by a human → calls the next bot: the CTO for a
+#     refined task, the refiner for an approved split plan
+#     (orca:awaiting-split). Epic sub-issues are skipped (the bots handle
+#     those through the epic).
+#  3. a flow sub-issue closed as completed (PR merged) → comments the CTO
 #     mention on its epic, so the CTO releases the sub-issues that depended
 #     on it.
 #
@@ -65,6 +69,40 @@ jobs:
             exit 0
           fi
           gh issue comment "$ISSUE" -R "$REPO" --body "$REFINER_MENTION"
+
+  approved:
+    if: github.event.action == 'labeled' && github.event.label.name == 'orca:approved'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the next bot
+        env:
+          GH_TOKEN: ${{ secrets.ORCA_TRIGGER_TOKEN }}
+          ISSUE: ${{ github.event.issue.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [[ "$CTO_MENTION$REFINER_MENTION" == *CHANGE-ME* ]]; then
+            echo "::error::Set REFINER_MENTION and CTO_MENTION in .github/workflows/orca-label-trigger.yml"
+            exit 1
+          fi
+          info=$(gh issue view "$ISSUE" -R "$REPO" --json labels,body,comments)
+          # Only issues in the flow.
+          jq -e '[.labels[].name] | index("orca")' <<<"$info" >/dev/null || { echo "No orca label; nothing to do."; exit 0; }
+          # Epic sub-issues are born approved by the refiner or unblocked by the
+          # CTO: the bots already handle them through the epic.
+          if jq -e '.body | test("<!-- orca-epic: [0-9]+ -->")' <<<"$info" >/dev/null; then
+            echo "Epic sub-issue; nothing to do."; exit 0
+          fi
+          if jq -e '[.labels[].name] | index("orca:awaiting-split")' <<<"$info" >/dev/null; then
+            target="$REFINER_MENTION"; msg="divisão aprovada, pode criar as sub-issues."
+          else
+            target="$CTO_MENTION"; msg="tarefa aprovada, pode iniciar."
+          fi
+          # Do not call twice if the last comment already calls that bot.
+          last=$(jq -r '.comments[-1].body // ""' <<<"$info")
+          if grep -qF -e "$target" <<<"$last"; then
+            echo "Last comment already calls the bot; nothing to do."; exit 0
+          fi
+          gh issue comment "$ISSUE" -R "$REPO" --body "$target $msg"
 
   unblock:
     if: >-

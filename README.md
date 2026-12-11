@@ -106,7 +106,7 @@ issue + label orca + COMMENT "@orca-bots <refiner>"
   → orca:refining ⇄ orca:needs-info            (or orca:queue-refine)
   → (large) orca:awaiting-split → you approve → sub-issues + orca:epic
   → orca:awaiting-approval
-  → (you) orca:approved + "@orca-bots <cto>"
+  → (you) orca:approved  (the Action calls the CTO; without it, comment "@orca-bots <cto>")
   → orca:in-dev + orca:attempt-1 → draft PR     (or orca:queued)
   → orca:in-qa → QA verdict on the PR           (or orca:queue-qa)
       approved → orca:ready-to-merge (PR out of draft, your review requested)

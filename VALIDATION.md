@@ -485,6 +485,7 @@ In one of your monorepos:
       again.
 - [ ] Labeling several old issues at once, from the 3rd on they go straight
       to `orca:queue-refine` without opening a refiner session.
+- [ ] Applying `orca:approved` to a refined issue comments the CTO mention; on an issue in `orca:awaiting-split` it comments the refiner mention; on an epic sub-issue it does nothing.
 - [ ] Closing a sub-issue by merge comments `@orca-bots <cto>` on its epic.
 
 ---

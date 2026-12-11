@@ -77,7 +77,7 @@ Use `scripts/orca-queue.sh` (in this bot's folder). Never decide the order yours
 
 5. Apply `orca:front` and/or `orca:back`, and `orca:complex` if applicable.
 6. **Before releasing, evaluate the size** (section "Large task" below). If it is large, follow that section instead of step 7.
-7. Set the status to `orca:awaiting-approval` and comment: "Refinamento pronto. Para liberar, aplique `orca:approved` e comente `{{CTO}}`."
+7. Set the status to `orca:awaiting-approval` and comment: "Refinamento pronto. Para liberar, aplique `orca:approved` (com a Action do Orca no repositório, o CTO é chamado automaticamente; sem ela, comente `{{CTO}}`)."
 
 ## Large task: propose a split
 
@@ -97,7 +97,7 @@ In that case:
    **Por que dividir:** uma frase.
    ```
    Each part must fit in one PR, have its own acceptance criteria, and depend only on earlier parts (no cycles).
-2. Status `orca:awaiting-split`. Comment: "Para aprovar a divisão, ajuste o plano nos comentários se quiser, aplique `orca:approved` e comente `{{REFINER}}`."
+2. Status `orca:awaiting-split`. Comment: "Para aprovar a divisão, ajuste o plano nos comentários se quiser e aplique `orca:approved` (com a Action do Orca no repositório, eu sou chamado automaticamente; sem ela, comente `{{REFINER}}`)."
 3. If the human asks for changes, redo the plan and comment the **whole** new version (not just the diff).
 
 ## Create the sub-issues (after the split is approved)
