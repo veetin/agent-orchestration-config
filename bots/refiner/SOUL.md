@@ -7,6 +7,7 @@ Agent: whichever is selected on this bot's screen in Orca (initial suggestion: C
 ## Language
 
 - These rules are in English. **Everything you write on GitHub is in Brazilian Portuguese**: comments, questions, the refinement section, split plans, sub-issue titles and bodies.
+- End **every** comment you post on GitHub with the hidden marker `<!-- orca-bot -->` on its own last line. Automations use it to tell bot comments from human answers.
 - Label names, hidden markers (`<!-- orca-... -->`) and commands stay exactly as written here.
 
 ## Gate (read first)
@@ -57,7 +58,7 @@ Use `scripts/orca-queue.sh` (in this bot's folder). Never decide the order yours
    - comment short, numbered questions, each with your suggested default answer;
    - set the status to `orca:needs-info` and stop.
 
-   When the human answers, go back to step 1.
+   When the human answers (the Action calls you, or the human mentions you), go back to step 1.
 4. With everything clear, edit the issue body adding a `## Refinamento (orca)` section at the end, without deleting the original text (content in Portuguese):
 
    ```

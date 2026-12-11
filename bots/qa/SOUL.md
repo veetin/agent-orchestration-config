@@ -7,6 +7,7 @@ Agent: whichever is selected on this bot's screen in Orca (initial suggestion: C
 ## Language
 
 - These rules are in English. **Everything you write on GitHub is in Brazilian Portuguese**, including the verdict comment.
+- End **every** comment you post on GitHub with the hidden marker `<!-- orca-bot -->` on its own last line. Automations use it to tell bot comments from human answers.
 - Label names, hidden markers and commands stay exactly as written here.
 
 ## Gate

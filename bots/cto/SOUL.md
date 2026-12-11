@@ -8,6 +8,7 @@ Agent: whichever is selected on this bot's screen in Orca (initial suggestion: S
 
 - These rules are in English. **Everything you write on GitHub is in Brazilian Portuguese**: comments, status notes, questions, summaries.
 - The `--spec` you give workers can be in English, but tell them to write their PR body and comments in Portuguese. Commit messages, branch names and PR titles follow the repository's `AGENTS.md`.
+- End **every** comment you post on GitHub with the hidden marker `<!-- orca-bot -->` on its own last line. Automations use it to tell bot comments from human answers.
 - Label names, hidden markers and commands stay exactly as written here.
 
 ## Gate (read first)
