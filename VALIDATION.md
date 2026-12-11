@@ -148,7 +148,8 @@ below are written in Portuguese on purpose.
    ./scripts/orca-labels.sh veetin/awall-x402
    ```
 2. Template: copy `dist/github/ISSUE_TEMPLATE/orca.yml` (rendered by
-   `install.sh` with your bot mentions; never the raw `github/` file) to
+   `install.sh` with your bot mentions; the `github/*.tmpl` files are only
+   sources and cannot be used directly) to
    awall's `.github/ISSUE_TEMPLATE/orca.yml`. awall's `AGENTS.md` forbids committing
    to `master` directly: branch `chore/orca-issue-template`, PR, merge.
 3. Queue: set `OWNERS` at the top of `scripts/orca-queue.sh` (installed

@@ -13,8 +13,8 @@
 #     your model choices are kept; use --force-models)
 #   - scripts/orca-reaper.sh → ~/.orca/orca-reaper.sh
 #
-#   - GitHub files (issue template, Action) → rendered into dist/github/, ready
-#     to copy into each repository
+#   - GitHub files (issue template, Action): github/*.tmpl → rendered into
+#     dist/github/, ready to copy into each repository (never copy the .tmpl)
 #
 # Bot names and the mention format come from config/bots.env: the
 # {{REFINER}}, {{CTO}} and {{QA}} tokens are replaced with
@@ -113,7 +113,10 @@ fi
 echo "GitHub files (copy these into each repository):"
 for f in ISSUE_TEMPLATE/orca.yml workflows/orca-label-trigger.yml; do
   mkdir -p "$SRC/dist/github/$(dirname "$f")"
-  render "$SRC/github/$f" "$SRC/dist/github/$f"
+  render "$SRC/github/$f.tmpl" "$SRC/dist/github/$f"
+  if grep -q '{{REFINER}}\|{{CTO}}\|{{QA}}' "$SRC/dist/github/$f"; then
+    echo "ERROR: unrendered mention token left in dist/github/$f (check config/bots.env)"; exit 1
+  fi
   echo "  → dist/github/$f"
 done
 
