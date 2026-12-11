@@ -13,8 +13,9 @@
 #     your model choices are kept; use --force-models)
 #   - scripts/orca-reaper.sh → ~/.orca/orca-reaper.sh
 #
-#   - GitHub files (issue template, Action): github/*.tmpl → rendered into
-#     dist/github/, ready to copy into each repository (never copy the .tmpl)
+#   - GitHub files → dist/github/, ready to copy into each repository: the issue
+#     template (from github/ISSUE_TEMPLATE/orca.yml.tmpl) and the Action with
+#     the bot mentions filled into its top-level env block
 #
 # Bot names and the mention format come from config/bots.env: the
 # {{REFINER}}, {{CTO}} and {{QA}} tokens are replaced with
@@ -111,11 +112,15 @@ else
 fi
 
 echo "GitHub files (copy these into each repository):"
+mkdir -p "$SRC/dist/github/ISSUE_TEMPLATE" "$SRC/dist/github/workflows"
+render "$SRC/github/ISSUE_TEMPLATE/orca.yml.tmpl" "$SRC/dist/github/ISSUE_TEMPLATE/orca.yml"
+# The Action keeps the mentions in its top-level env block; fill them in.
+sed -e "s|\"@orca-bots CHANGE-ME-refiner\"|\"$ORCA_MENTION_PREFIX $BOT_REFINER\"|" \
+    -e "s|\"@orca-bots CHANGE-ME-cto\"|\"$ORCA_MENTION_PREFIX $BOT_CTO\"|" \
+    "$SRC/github/workflows/orca-label-trigger.yml" >"$SRC/dist/github/workflows/orca-label-trigger.yml"
 for f in ISSUE_TEMPLATE/orca.yml workflows/orca-label-trigger.yml; do
-  mkdir -p "$SRC/dist/github/$(dirname "$f")"
-  render "$SRC/github/$f.tmpl" "$SRC/dist/github/$f"
-  if grep -q '{{REFINER}}\|{{CTO}}\|{{QA}}' "$SRC/dist/github/$f"; then
-    echo "ERROR: unrendered mention token left in dist/github/$f (check config/bots.env)"; exit 1
+  if grep -q '{{REFINER}}\|{{CTO}}\|{{QA}}\|"@orca-bots CHANGE-ME' "$SRC/dist/github/$f"; then
+    echo "ERROR: unfilled mention left in dist/github/$f (check config/bots.env)"; exit 1
   fi
   echo "  → dist/github/$f"
 done

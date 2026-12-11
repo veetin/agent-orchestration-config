@@ -473,8 +473,11 @@ In one of your monorepos:
 1. Create a fine-grained PAT of yours with "Issues: Read and write" on the
    repo.
 2. Repo secret `ORCA_TRIGGER_TOKEN`.
-3. Copy `dist/github/workflows/orca-label-trigger.yml` (rendered) to
-   `.github/workflows/`.
+3. Copy `dist/github/workflows/orca-label-trigger.yml` (mentions already
+   filled from `config/bots.env`) to `.github/workflows/`. Or copy
+   `github/workflows/orca-label-trigger.yml` and set `REFINER_MENTION` /
+   `CTO_MENTION` in its top `env` block by hand (the job fails with a clear
+   error while they still say CHANGE-ME).
 
 - [ ] On an old issue, adding the `orca` label posts `@orca-bots <refiner>` with
       your account, and the refiner starts.
