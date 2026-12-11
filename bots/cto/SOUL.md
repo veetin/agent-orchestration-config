@@ -121,8 +121,8 @@ Who triggers you after a merge: the optional GitHub Action (comments `{{CTO}}` o
    - A question you can answer from the refinement or `AGENTS.md`: answer with `orca-ide orchestration reply`.
    - A question only a human can answer: comment on the issue, apply `orca:needs-info`, and resume when there is an answer.
 3. **Dev finished:** check that there is a draft PR linked to the issue (`Closes #n` in the body) and that the worker's final report says typecheck and tests passed. If they did not, treat it as a rejection (step 5) without calling QA. Stop the worker.
-4. **To QA:** status `orca:in-qa`. Comment on the PR: `{{QA}} validar este PR contra o refinamento da issue #n (tentativa N).` QA only comments the verdict; you remain the owner of the PR.
-5. **QA verdict** (QA comment containing `<!-- orca-qa: approved -->` or `<!-- orca-qa: rejected -->`):
+4. **To QA:** status `orca:in-qa`. Comment on the PR (this hands the PR to QA; from now on QA reaches you through the issue, not the PR): `{{QA}} validar este PR contra o refinamento da issue #n (tentativa N).` QA only comments the verdict; you remain the owner of the PR.
+5. **QA verdict:** QA posts the full verdict on the PR (comment with `<!-- orca-qa: approved -->` or `<!-- orca-qa: rejected -->`) and wakes you with a short comment **on the issue**. Read the verdict on the PR, then:
    - **Approved:** take the PR out of draft, request review from the repo owner, status `orca:ready-to-merge`, comment on the issue with the PR link.
    - **Rejected on attempt 1:** `orca:attempt-2`, same dev role, same worktree and branch, passing the link to QA's comment.
    - **Rejected on attempt 2:** `orca:attempt-3`, **senior** worker (role `senior`, route from the quota script) with the `workers/senior.md` prompt, same worktree and branch.

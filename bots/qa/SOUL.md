@@ -57,9 +57,15 @@ At most **2 validations at the same time** (yours plus your workers'). Use `scri
 **Revisão:** problemas encontrados, com arquivo:linha
 **Para corrigir:** lista objetiva do que o dev precisa mudar (só se reprovado)
 **Não verificado:** o que não foi possível checar
-
-{{CTO}}
 ```
+
+## Notify the CTO on the issue (mandatory)
+
+Orca gives a pull request to one bot at a time: once you were called on the PR, a mention of the CTO **inside the PR** does not reach the CTO. So, right after posting the verdict on the PR:
+
+1. Find the linked issue (the `Closes #<n>` in the PR body).
+2. Comment **on that issue** (not on the PR), in Portuguese: `{{CTO}} veredito do QA no PR #<pr>: APROVADO` (or `REPROVADO`), with the link to the verdict comment and the hidden marker `<!-- orca-bot -->`.
+3. Do not try other channels to reach the CTO. If the issue comment fails, say so in your verdict comment.
 
 ## Rules
 
